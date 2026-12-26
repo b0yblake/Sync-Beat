@@ -263,6 +263,40 @@ fn decoder_uses_held_file_and_serializes_reader() {
     drop(choice);
     std::fs::remove_dir_all(&dir).unwrap();
 }
+// Silent 128 kbps, 44.1 kHz frames. The decoder refuses those whose first granule fills the
+// whole frame, a valid layout that encoders use to pad silence.
+fn mp3(frames: &[(usize, bool)]) -> Result<u64, String> {
+    let mut bytes = vec![];
+    for &(count, decodable) in frames {
+        for _ in 0..count {
+            let mut frame = [0; 417];
+            frame[..4].copy_from_slice(&[0xff, 0xfb, 0x90, 0]);
+            if !decodable {
+                frame[6..8].copy_from_slice(&3048u16.to_be_bytes());
+                frame[36..].fill(0xff);
+            }
+            bytes.extend(frame);
+        }
+    }
+    let name = format!("syncbeat-{}-{}.mp3", std::process::id(), bytes.len());
+    let path = std::env::temp_dir().join(name);
+    std::fs::write(&path, bytes).unwrap();
+    let t = Timeline::new(44100, false);
+    t.begin();
+    let result = syncbeat::media::Song::open(&path).unwrap().feed(&t);
+    std::fs::remove_file(path).unwrap();
+    result.map(|()| (t.head() - 512) / 1152)
+}
+#[test]
+fn undecodable_frames_are_skipped_but_a_lost_ending_is_reported() {
+    assert_eq!(mp3(&[(12, true)]), Ok(12));
+    // 11 s in the middle and 2 s at the end.
+    assert_eq!(
+        mp3(&[(5, true), (430, false), (6, true), (80, false)]),
+        Ok(11)
+    );
+    assert!(mp3(&[(5, true), (430, false)]).is_err());
+}
 
 #[test]
 fn resampler_does_not_hide_invalid_internal_frames() {

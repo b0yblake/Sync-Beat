@@ -20,6 +20,9 @@ use symphonia::core::{
     io::MediaSourceStream, probe::Hint,
 };
 
+// A longer unreadable end of a file is an error, not a song that finished early.
+const LOST_TAIL_SECS: u64 = 10;
+
 pub struct Selection {
     file: File,
     path: PathBuf,
@@ -110,6 +113,7 @@ impl Song {
     pub fn feed_checked(mut self, line: &Timeline, gate: &Gate) -> Result<(), String> {
         let mut ingress = Ingress::new(self.rate);
         let mut layout = None;
+        let mut lost = 0;
         let mut buf: Option<SampleBuffer<f32>> = None;
         while !line.stop.load(Relaxed) {
             if line.head() as f64 / self.rate as f64 > line.elapsed().max(0.) + 0.32 {
@@ -128,7 +132,17 @@ impl Song {
                 gate.trip(safety::FORMAT);
                 return Err("Gói âm thanh quá lớn.".into());
             }
-            let audio = self.decoder.decode(&packet).map_err(|e| e.to_string())?;
+            let audio = match self.decoder.decode(&packet) {
+                Ok(audio) => audio,
+                // Symphonia: discard an undecodable packet and continue with the next one.
+                // It also refuses some valid silent MP3 frames, so long runs are normal.
+                Err(Error::DecodeError(_) | Error::IoError(_)) => {
+                    lost = packet.dur().saturating_add(lost);
+                    continue;
+                }
+                Err(e) => return Err(e.to_string()),
+            };
+            lost = 0;
             let spec = *audio.spec();
             let ch = spec.channels.count();
             if spec.rate != self.rate
@@ -163,6 +177,9 @@ impl Song {
         }
         if line.stop.load(Relaxed) || gate.stop.load(Relaxed) {
             return Ok(());
+        }
+        if lost > LOST_TAIL_SECS * u64::from(self.rate) {
+            return Err("Phần cuối tệp không giải mã được.".into());
         }
         ingress
             .finish(line, gate)
