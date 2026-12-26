@@ -23,6 +23,11 @@ use symphonia::core::{
 // A longer unreadable end of a file is an error, not a song that finished early.
 const LOST_TAIL_SECS: u64 = 10;
 
+// Ingress refuses PCM after a fault, which has a reason, or after Stop, which is no error.
+fn refused(gate: &Gate) -> Result<(), String> {
+    gate.reason().map_or(Ok(()), |why| Err(why.into()))
+}
+
 pub struct Selection {
     file: File,
     path: PathBuf,
@@ -170,9 +175,9 @@ impl Song {
                     }
                     sleep(Duration::from_millis(10));
                 }
-                ingress
-                    .push(line, gate, ch, part)
-                    .map_err(|_| gate.reason().unwrap_or("Đã ngắt nguồn."))?;
+                if ingress.push(line, gate, ch, part).is_err() {
+                    return refused(gate);
+                }
             }
         }
         if line.stop.load(Relaxed) || gate.stop.load(Relaxed) {
@@ -181,9 +186,9 @@ impl Song {
         if lost > LOST_TAIL_SECS * u64::from(self.rate) {
             return Err("Phần cuối tệp không giải mã được.".into());
         }
-        ingress
-            .finish(line, gate)
-            .map_err(|_| gate.reason().unwrap_or("Đã ngắt nguồn."))?;
+        if ingress.finish(line, gate).is_err() {
+            return refused(gate);
+        }
         if line.head() == 0 && !line.stop.load(Relaxed) {
             return Err("Tệp không có dữ liệu âm thanh.".into());
         }

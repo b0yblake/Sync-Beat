@@ -260,6 +260,12 @@ fn decoder_uses_held_file_and_serializes_reader() {
         song.feed(&t).unwrap();
         assert_eq!(t.head(), 32 + 512);
     }
+    // Stop during playback ends the decoder without an error or a fault.
+    let g = gate();
+    g.stop.store(true, Relaxed);
+    let song = Song::from_selection(&choice).unwrap();
+    assert_eq!(song.feed_checked(&Timeline::new(8000, false), &g), Ok(()));
+    assert_eq!(g.fault.load(Relaxed), 0);
     drop(choice);
     std::fs::remove_dir_all(&dir).unwrap();
 }

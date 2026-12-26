@@ -150,7 +150,11 @@ pub fn launch(plan: Plan) -> Active {
         };
         let meters: Vec<_> = plan.targets.iter().map(|(_, k)| k.clone()).collect();
         let gate = Arc::new(Gate::new(cancel.clone(), seconds));
-        let result = run(plan, &gate, &tx);
+        let mut result = run(plan, &gate, &tx);
+        // The beat test is meant to run until its timer. That end is not an error.
+        if kind == "test" && gate.fault.load(Relaxed) == safety::TIME {
+            result = Ok(());
+        }
         let status = match gate.fault.load(Relaxed) {
             code if safety::fault_name(code).is_some() => safety::fault_name(code).unwrap(),
             _ if result.is_err() => "blocked_or_error",
