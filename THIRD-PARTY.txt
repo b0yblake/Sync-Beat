@@ -333,7 +333,7 @@ windows-sys 0.61.2 MIT OR Apache-2.0 https://static.crates.io/crates/windows-sys
 windows-sys 0.101.0 MIT OR Apache-2.0 https://static.crates.io/crates/windows-sys/windows-sys-0.101.0.crate
 windows-targets 0.52.6 MIT OR Apache-2.0 https://static.crates.io/crates/windows-targets/windows-targets-0.52.6.crate
 windows-threading 0.2.1 MIT OR Apache-2.0 https://static.crates.io/crates/windows-threading/windows-threading-0.2.1.crate
-windows_x86_64_gnu 0.52.6 MIT OR Apache-2.0 https://static.crates.io/crates/windows_x86_64_gnu/windows_x86_64_gnu-0.52.6.crate
+windows_x86_64_msvc 0.52.6 MIT OR Apache-2.0 https://static.crates.io/crates/windows_x86_64_msvc/windows_x86_64_msvc-0.52.6.crate
 winnow 1.0.5 MIT https://static.crates.io/crates/winnow/winnow-1.0.5.crate
 writeable 0.6.4 Unicode-3.0 https://static.crates.io/crates/writeable/writeable-0.6.4.crate
 xml5ever 0.18.1 MIT OR Apache-2.0 https://static.crates.io/crates/xml5ever/xml5ever-0.18.1.crate
@@ -8740,7 +8740,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
 THE SOFTWARE.
 
 ============================================================
-windows / license-apache-2.0, windows-collections / license-apache-2.0, windows-core / license-apache-2.0, windows-future / license-apache-2.0, windows-implement / license-apache-2.0, windows-interface / license-apache-2.0, windows-link / license-apache-2.0, windows-link / license-apache-2.0, windows-numerics / license-apache-2.0, windows-registry / license-apache-2.0, windows-result / license-apache-2.0, windows-strings / license-apache-2.0, windows-sys / license-apache-2.0, windows-sys / license-apache-2.0, windows-sys / license-apache-2.0, windows-targets / license-apache-2.0, windows-threading / license-apache-2.0, windows_x86_64_gnu / license-apache-2.0
+windows / license-apache-2.0, windows-collections / license-apache-2.0, windows-core / license-apache-2.0, windows-future / license-apache-2.0, windows-implement / license-apache-2.0, windows-interface / license-apache-2.0, windows-link / license-apache-2.0, windows-link / license-apache-2.0, windows-numerics / license-apache-2.0, windows-registry / license-apache-2.0, windows-result / license-apache-2.0, windows-strings / license-apache-2.0, windows-sys / license-apache-2.0, windows-sys / license-apache-2.0, windows-sys / license-apache-2.0, windows-targets / license-apache-2.0, windows-threading / license-apache-2.0, windows_x86_64_msvc / license-apache-2.0
 
 Apache License
                            Version 2.0, January 2004
@@ -8945,7 +8945,7 @@ Apache License
    limitations under the License.
 
 ============================================================
-windows / license-mit, windows-collections / license-mit, windows-core / license-mit, windows-future / license-mit, windows-implement / license-mit, windows-interface / license-mit, windows-link / license-mit, windows-link / license-mit, windows-numerics / license-mit, windows-registry / license-mit, windows-result / license-mit, windows-strings / license-mit, windows-sys / license-mit, windows-sys / license-mit, windows-sys / license-mit, windows-targets / license-mit, windows-threading / license-mit, windows_x86_64_gnu / license-mit
+windows / license-mit, windows-collections / license-mit, windows-core / license-mit, windows-future / license-mit, windows-implement / license-mit, windows-interface / license-mit, windows-link / license-mit, windows-link / license-mit, windows-numerics / license-mit, windows-registry / license-mit, windows-result / license-mit, windows-strings / license-mit, windows-sys / license-mit, windows-sys / license-mit, windows-sys / license-mit, windows-targets / license-mit, windows-threading / license-mit, windows_x86_64_msvc / license-mit
 
 MIT License
 

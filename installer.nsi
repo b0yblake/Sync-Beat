@@ -1,16 +1,16 @@
 Unicode true
-Target amd64-unicode
+Target x86-unicode
 !include "MUI2.nsh"
 !define APPKEY "Software\Microsoft\Windows\CurrentVersion\Uninstall\SyncBeat"
-Name "SyncBeat 0.5"
-OutFile "SyncBeat-Setup-0.5.0-x64.exe"
+Name "SyncBeat 0.5.1"
+OutFile "SyncBeat-Setup-0.5.1-x64.exe"
 InstallDir "$LOCALAPPDATA\Programs\SyncBeat"
 RequestExecutionLevel user
 SetCompressor /SOLID lzma
-VIProductVersion "0.5.0.0"
+VIProductVersion "0.5.1.0"
 VIAddVersionKey "ProductName" "SyncBeat"
 VIAddVersionKey "FileDescription" "SyncBeat Windows x64"
-VIAddVersionKey "FileVersion" "0.5.0"
+VIAddVersionKey "FileVersion" "0.5.1"
 VIAddVersionKey "LegalCopyright" "SyncBeat 2026"
 !define MUI_ABORTWARNING
 !insertmacro MUI_PAGE_WELCOME
@@ -29,7 +29,7 @@ Section
   WriteUninstaller "$INSTDIR\Uninstall.exe"
   CreateShortcut "$SMPROGRAMS\SyncBeat.lnk" "$INSTDIR\SyncBeat.exe"
   WriteRegStr HKCU "${APPKEY}" "DisplayName" "SyncBeat"
-  WriteRegStr HKCU "${APPKEY}" "DisplayVersion" "0.5.0"
+  WriteRegStr HKCU "${APPKEY}" "DisplayVersion" "0.5.1"
   WriteRegStr HKCU "${APPKEY}" "DisplayIcon" "$INSTDIR\SyncBeat.exe"
   WriteRegStr HKCU "${APPKEY}" "InstallLocation" "$INSTDIR"
   WriteRegStr HKCU "${APPKEY}" "UninstallString" '"$INSTDIR\Uninstall.exe"'

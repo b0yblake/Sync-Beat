@@ -1,0 +1,4 @@
+# Link the MSVC runtime into the exe. Otherwise it needs VCRUNTIME140.dll, which is
+# missing on PCs without the Visual C++ Redistributable.
+[target.x86_64-pc-windows-msvc]
+rustflags = ["-C", "target-feature=+crt-static"]
