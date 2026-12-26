@@ -24,8 +24,8 @@ GIAO DIỆN GPUI KIT
 
 BẮT ĐẦU VỚI TỆP NHẠC
 
-1. Dùng bộ cài hoặc giải nén bản Portable và mở SyncBeat.exe. Không cần
-   cài Rust. Đóng những ứng dụng đang phát âm thanh.
+1. Chạy bộ cài rồi mở SyncBeat từ Start menu. Không cần cài Rust. Đóng
+   những ứng dụng đang phát âm thanh.
 2. Tháo tai nghe. Ghép đôi và kết nối bằng Bluetooth Windows. Đặt âm lượng
    phần cứng và âm lượng Windows của từng thiết bị ở mức thấp. Nếu thiết bị
    có giới hạn âm lượng riêng, hãy bật tính năng này. Tắt hiệu ứng khuếch đại.
