@@ -546,7 +546,8 @@ fn run(plan: Plan, gate: &Arc<Gate>, tx: &Sender<Event>) -> Result<(), String> {
             let _ = finish.send(result);
         });
     }
-    // Install after creating our own render sessions, while all outputs are still silent.
+    // Install while all outputs are still silent. Notifications of our own render sessions
+    // can still arrive after this point, SessionChange ignores them by process id.
     // The following verify() calls GetCount on each enumerator to enable notifications.
     let _subscriptions = watches
         .iter()

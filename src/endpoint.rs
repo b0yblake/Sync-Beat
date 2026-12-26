@@ -224,13 +224,22 @@ use winapi_rs::Win32::Media::Audio::{
     AUDIO_VOLUME_NOTIFICATION_DATA,
 };
 
-// Callbacks never block, make COM calls, dereference session handles or touch GUI objects.
+// Callbacks never block or touch GUI objects. The session callback makes one COM call,
+// to read the process id of the session it is given.
 #[windows_core::implement(IAudioSessionNotification)]
 struct SessionChange(Arc<Gate>);
 impl IAudioSessionNotification_Impl for SessionChange_Impl {
-    fn OnSessionCreated(&self, _: windows_core::Ref<'_, IAudioSessionControl>) -> Result<()> {
-        // Even an inactive new session invalidates the original authorization.
-        self.0.trip(ROUTE);
+    fn OnSessionCreated(&self, session: windows_core::Ref<'_, IAudioSessionControl>) -> Result<()> {
+        // SAFETY: getter on a session that WASAPI keeps alive for the duration of this call.
+        let pid = session
+            .ok()
+            .and_then(|s| s.cast::<IAudioSessionControl2>())
+            .and_then(|s| unsafe { s.GetProcessId() });
+        // Windows also announces our own render sessions, often after registration.
+        // Any other new session, even inactive or unreadable, invalidates the authorization.
+        if pid.ok() != Some(std::process::id()) {
+            self.0.trip(ROUTE);
+        }
         Ok(())
     }
 }
