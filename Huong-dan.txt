@@ -1,9 +1,9 @@
-SYNCBEAT 0.5.0 • Windows 11 x64 • Bản thử nghiệm chưa ký số
+SYNCBEAT 0.5.1 • Windows 11 x64 • Bản thử nghiệm chưa ký số
 =============================================================
 
 Giới hạn tín hiệu số không bảo đảm mức âm tại tai hoặc độ bền tai nghe.
-Chưa kiểm thử với thiết bị Windows và tai nghe Bluetooth thật. Hãy đóng
-bản SyncBeat cũ trước khi bắt đầu. Không chạy đồng thời nhiều bản.
+Mới chạy thử im lặng trên một loa Windows, chưa thử tai nghe Bluetooth.
+Hãy đóng bản SyncBeat cũ trước khi bắt đầu. Không chạy đồng thời nhiều bản.
 
 GIAO DIỆN GPUI KIT
 
