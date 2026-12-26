@@ -17,9 +17,13 @@ struct History {
     two: f64,
     rail: usize,
 }
+// Windows in a row before a sustained rule stops playback, one second. Bass notes and dense
+// mixes match these rules for shorter stretches. Longer than the look-ahead, so most of that
+// second is already released, still under the output cap.
+const HOLD: u8 = 50;
 fn consecutive(count: &mut u8, active: bool) -> bool {
     *count = if active { count.saturating_add(1) } else { 0 };
-    *count >= 3
+    *count >= HOLD
 }
 impl History {
     fn inspect(&mut self, frames: &[Frame], ch: usize, rate: u32) -> Result<(), u32> {

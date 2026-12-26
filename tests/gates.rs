@@ -44,13 +44,42 @@ fn quarantine_has_no_initial_leak_on_right_channel() {
         (OVERLOAD, (|_: usize| 1.) as fn(usize) -> f32),
         (BIAS, |_| 0.5),
         (IMPULSE, |i| if i == 700 { 0.95 } else { 0. }),
-        (NOISE, |i| if i % 2 == 0 { 0.2 } else { -0.2 }),
-        (TONE_LOCK, |i| {
-            0.4 * (i as f32 * std::f32::consts::TAU / 48.).sin()
-        }),
     ] {
         let pcm: Vec<f32> = (0..2880).flat_map(|i| [0., f(i)]).collect();
         denies(2, &pcm, why);
+    }
+}
+#[test]
+fn sustained_rules_stop_after_one_second_without_a_break() {
+    for (why, f) in [
+        (
+            NOISE,
+            (|i| if i % 2 == 0 { 0.2 } else { -0.2 }) as fn(usize) -> f32,
+        ),
+        (TONE_LOCK, |i| {
+            0.4 * (i as f32 * std::f32::consts::TAU / 48.).sin()
+        }),
+        (OVERLOAD, |i| if i % 48 < 24 { 0.6 } else { -0.6 }),
+        (BIAS, |_| 0.2),
+    ] {
+        let g = gate();
+        let t = Timeline::new(48000, true);
+        let mut s = Ingress::new(48000);
+        let window: Vec<f32> = (0..960).flat_map(|i| [0., f(i)]).collect();
+        // 0.98 s, twice, with one quiet window between them.
+        for _ in 0..49 {
+            s.push(&t, &g, 2, &window).unwrap();
+        }
+        s.push(&t, &g, 2, &[0.; 1920]).unwrap();
+        for _ in 0..49 {
+            s.push(&t, &g, 2, &window).unwrap();
+        }
+        assert_eq!(g.fault.load(Relaxed), 0);
+        assert_eq!(t.head(), 97 * 960);
+        // The window that completes one second stops the group and is not released.
+        assert_eq!(s.push(&t, &g, 2, &window), Err(why));
+        assert_eq!(g.fault.load(Relaxed), why);
+        assert_eq!(t.head(), 97 * 960);
     }
 }
 #[test]
