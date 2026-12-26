@@ -1,0 +1,103 @@
+SYNCBEAT 0.5.0 • Windows 11 x64 • Bản thử nghiệm chưa ký số
+=============================================================
+
+Giới hạn tín hiệu số không bảo đảm mức âm tại tai hoặc độ bền tai nghe.
+Chưa kiểm thử với thiết bị Windows và tai nghe Bluetooth thật. Hãy đóng
+bản SyncBeat cũ trước khi bắt đầu. Không chạy đồng thời nhiều bản.
+
+GIAO DIỆN GPUI KIT
+
+• Cần đồ họa tương thích Direct3D 11 và trình điều khiển hoạt động.
+  Ghép đôi trong Bluetooth Windows. Bấm Làm mới để quét lại thủ công.
+• Dùng Chọn ở từng thiết bị để mở điều khiển. Nút − và + điều chỉnh
+  1 điểm phần trăm âm lượng hoặc 1 ms bù trễ. Giữ Shift để đổi 5 điểm
+  phần trăm hoặc 20 ms. Nút Tắt tiếng áp dụng riêng cho đầu ra đó.
+• Các nút ‹ và › chuyển nguồn hoặc mic. Xác nhận chia sẻ sau khi đã
+  chọn các đầu ra. Dùng Tab, Shift + Tab để chuyển giữa các điều khiển.
+  Dừng luôn nằm ở thanh dưới. Phím Esc tác dụng khi cửa sổ đang có tiêu điểm.
+• Thông số đồng bộ hiển thị độ lệch, số lần hụt và mức tín hiệu khi phát.
+  Trong lúc phát, giữ cửa sổ đang hoạt động và mở phần này để xem CPU
+  và RAM của tiến trình SyncBeat. Chờ ít nhất hai lần lấy mẫu cho CPU.
+  CPU được tính theo số bộ xử lý logic khả dụng. RAM là working set.
+  Đóng chi tiết khi không cần. Bảng không đo GPU, driver hay các tiến
+  trình hệ thống khác. Chỉ số này không ghi vào nhật ký phiên.
+
+BẮT ĐẦU VỚI TỆP NHẠC
+
+1. Dùng bộ cài hoặc giải nén bản Portable và mở SyncBeat.exe. Không cần
+   cài Rust. Đóng những ứng dụng đang phát âm thanh.
+2. Tháo tai nghe. Ghép đôi và kết nối bằng Bluetooth Windows. Đặt âm lượng
+   phần cứng và âm lượng Windows của từng thiết bị ở mức thấp. Nếu thiết bị
+   có giới hạn âm lượng riêng, hãy bật tính năng này. Tắt hiệu ứng khuếch đại.
+3. Bấm Làm mới, chọn Tệp nhạc, chọn một tệp âm thanh cục bộ và đánh dấu đầu
+   ra mong muốn. Kiểm tra cả danh sách để tránh phát nhầm ra loa. Hỗ trợ
+   MP3, WAV, FLAC, Ogg Vorbis và một số tệp AAC/M4A.
+4. Thử từng thiết bị khi chưa đeo. Ngắt ngay nếu có tiếng bất thường. Chỉ
+   khi đã kiểm tra mới ghép nhiều đầu ra. Âm lượng SyncBeat khởi đầu
+   không quá 15% của dải đã giảm mức. Tăng từ từ nếu cần. Không bù tiếng
+   nhỏ bằng cách tăng đột ngột mức khuếch đại bên ngoài.
+5. Nhấn Esc khi cửa sổ đang có tiêu điểm hoặc bấm Dừng. Âm thanh đã gửi
+   vào bộ đệm Windows và Bluetooth vẫn có thể vang thêm một lúc.
+
+GIỚI HẠN VÀ CÁCH XỬ LÝ KHI BỊ CHẶN
+
+• Mức 40% Windows là ngưỡng chặn phần mềm, không phải mức nghe khuyến nghị.
+  SyncBeat chỉ đọc, không thay đổi âm lượng Windows. Nếu không đọc được,
+  thiết bị đang tắt tiếng, trên 40%, lỗi luồng hoặc tăng từ 5 điểm phần
+  trăm so với mức thấp nhất quan sát trong phiên, SyncBeat chặn hoặc dừng.
+  Khi thông báo ghi số thiết bị, nguồn Windows được tính đầu tiên nếu có,
+  sau đó đến các đầu ra được chọn từ trên xuống.
+• Khi bị chặn, dừng nguồn nhạc bên ngoài trước. Tháo tai nghe, kiểm tra
+  mức âm và trạng thái thiết bị. Đừng tăng âm lượng để vượt cảnh báo.
+  Nếu thiết bị không báo mức Windows, bản này không hỗ trợ phát qua nó.
+• Sau lỗi kết nối, không tự phát lại. Bấm Làm mới và chọn lại thủ công.
+  Giới hạn 45 phút áp dụng mỗi phiên nhạc. Phiên khác không tự bắt đầu.
+  Khoảng nghỉ này không phải cách tính liều phơi nhiễm tiếng ồn.
+• Chọn tệp cục bộ đáng tin cậy. SyncBeat giữ tệp ở chế độ chỉ đọc từ lúc
+  chọn. Dùng Bỏ tệp để giải phóng tệp khi đã dừng. Không thử bằng âm lớn,
+  nhiễu, tệp đáng ngờ hoặc các bài kiểm tra sức chịu đựng của tai nghe.
+• Nếu có tiếng lạ, tháo tai nghe, dừng nguồn bên ngoài và SyncBeat,
+  kiểm tra các thiết bị đang ghép đôi và tắt tai nghe nếu cần. Không
+  khởi động lại để cố vượt chốt. Nếu nghi máy bị can thiệp, ngắt thiết bị
+  và chỉ thử lại khi máy và nguồn phát đã được kiểm tra.
+
+CHIA SẺ TỪ MỘT ỨNG DỤNG WINDOWS
+
+1. Hạ trước âm lượng của mọi thiết bị và tháo tai nghe. Đóng các nguồn âm
+   khác. Dùng một trình phát tin cậy trên đầu ra chính, phát ở mức rất thấp.
+   Âm thanh này đi trực tiếp qua Windows, ngoài giới hạn của SyncBeat.
+2. Bấm Làm mới. Chọn Âm thanh Windows và đúng Nguồn. Chọn các đầu ra phụ
+   đang rảnh trước khi bấm Cho phép chia sẻ. Kiểm tra tên ứng dụng
+   và PID. Bấm Chia sẻ. Khi thay đổi lựa chọn cần xác nhận lại.
+3. Tất cả âm của tiến trình đó và các tiến trình con đều có thể được
+   chuyển tiếp. Tránh trình duyệt nhiều thẻ, ứng dụng liên lạc và quảng cáo.
+   Không có lựa chọn thu toàn bộ âm thanh máy. Nếu có nhiều phiên khác
+   nhau, không xác định được nguồn hoặc Windows thiếu hỗ trợ, dùng Tệp nhạc.
+4. Một phiên âm thanh mới trên đầu ra được giám sát có thể dừng cả nhóm,
+   kể cả khi phiên mới chưa phát tiếng. Việc tạm dừng, thay đổi tiến trình
+   hoặc thiết bị cũng có thể dừng chia sẻ. Không tự nối lại sau khi khóa.
+5. Khi dừng phải dừng cả trình phát gốc. Windows hoặc ứng dụng khác vẫn có
+   thể phát riêng, kể cả khi SyncBeat đã tắt. Windows có thể đổi sang loa.
+
+CĂN CHỈNH
+
+• Tháo tất cả tai nghe trước cả Thử nhịp và Đo bằng mic. Xác nhận đã tháo
+  trong giao diện. Thử nhịp tự dừng sau 10 giây. Tăng Bù trễ (0–600 ms)
+  cho thiết bị phát sớm. Căn lại đặt lại vị trí đọc.
+• Đo bằng mic dùng mic laptop hoặc USB. Đặt các đầu ra gần mic, cách đều.
+  Giảm tiếng ồn, chọn ít nhất hai đầu ra không bị tắt tiếng, rồi bấm đo.
+  Mỗi đầu ra phát hai xung ngắn. Mic chỉ thu vào bộ nhớ khi đo. Nếu tín hiệu
+  quá yếu, chỉnh vị trí mic hoặc bù thủ công, không tăng âm lượng để ép đo.
+  Kết quả là độ trễ tương đối, không phải phép đo mức âm tại tai.
+• Áp dụng kết quả cho Tệp nhạc và thử nhịp hoặc Windows. Với Windows, chọn
+  đúng thiết bị nguồn được gợi ý trong cài đặt Windows. Đệm mặc định 60 ms.
+  Khâu kiểm tra giữ thêm khoảng 40–60 ms dữ liệu trước khi chia sẻ.
+  Nếu bản sao đến muộn ở mức bù 0 ms, ưu tiên chế độ Tệp nhạc. Sau khi
+  thay đổi nguồn, đệm, codec hoặc chế độ đàm thoại nên kiểm tra lại.
+
+THEO DÕI TẠI MÁY
+
+• Nút Nhật ký mở %LOCALAPPDATA%\SyncBeat. Tệp sessions.csv được ghi sau
+  khi phiên kết thúc. Xem Bao-cao-0.5.md để đọc các trường và giới hạn.
+• Gỡ ứng dụng từ Settings > Apps. Cấu hình levels.json và lịch sử được
+  giữ lại. Có thể xóa các tệp cá nhân này sau khi đã đóng ứng dụng.

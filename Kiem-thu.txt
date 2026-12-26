@@ -1,0 +1,77 @@
+SyncBeat 0.5.0 • Kết quả kiểm thử phần mềm
+rustc 1.101.0 (4fe83d837 2026-12-22)
+cargo build --locked --profile compact --target x86_64-pc-windows-gnu
+GPUI Kit 1.1.0 / GPUI 0.3.0 / 16 compiled DXBC shaders verified in binary.
+Đã giải nén bộ cài và đối chiếu tệp chạy, hướng dẫn, báo cáo và bản quyền.
+SHA-256
+3bde6d25e50ffa7bb1969ca9e308f6729d04c027d988279e7eec78d3f96e4311  SyncBeat-Setup-0.5.0-x64.exe
+e0f5be143cb9995a509859c28335922b2a2621e22cea1624b8260c1c4b2a748f  SyncBeat.exe
+
+Thử trên Linux, không có thiết bị phát thật
+rustc 1.93.1 (01f6ddf75 2026-02-11)
+cargo test --release --locked
+test decode_small_wav ... ok
+test cannot_apply_negative_loopback_delay ... ok
+test live_silence_does_not_repeat_stale_data ... ok
+test routing ... ok
+test file_group_and_volume ... ok
+test rejects_aliases ... ok
+test independent_consumers_and_reacquisition ... ok
+test mic_detects_offsets_and_refuses_silence ... ok
+test drift_and_jitter ... ok
+test final_check_discards_prefix_for_stop_mute_fault_and_timeout ... ok
+test decoder_uses_held_file_and_serializes_reader ... ok
+test lease_includes_verification_time_and_output_stalls ... ok
+test rolling_power_catches_interrupted_loud_sections ... ok
+test resampler_does_not_hide_invalid_internal_frames ... ok
+test session_allowlist_and_process_reuse ... ok
+test reject_malformed_layout_rate_and_unchecked_channels ... ok
+test quarantine_has_no_initial_leak_on_right_channel ... ok
+test invalid_source_after_playback_mutes_every_pending_output ... ok
+test normal_audio_held_then_released_with_exact_tail ... ok
+test local_tracking_and_rotation ... ok
+test adjustments_cannot_wrap_or_raise_startup_limit ... ok
+test process_usage_respects_time_and_processor_count ... ok
+test idle_has_no_timer_and_playback_is_bounded ... ok
+test approval_and_microphone_are_required ... ok
+test stop_or_disconnect_cuts_output_within_block ... ok
+test invalid_input_stops_the_group ... ok
+test one_loud_channel_is_enough_to_stop ... ok
+test supervision_expires_and_cannot_resume ... ok
+test startup_dc_silence_and_mute ... ok
+test volume_policy_rejects_missing_muted_loud_and_increases ... ok
+test hard_cap_across_sample_rates ... ok
+test measurement_respects_mute_and_works_at_reduced_level ... ok
+test resampling_and_delay_change_cannot_bypass_guard ... ok
+
+cargo test --release --locked --test soak -- --ignored --nocapture
+running 1 test
+test one_hour_four_outputs has been running for over 60 seconds
+Guard timer 2700 s · peak 0.0099447 · frames processed in 100 ms blocks 27009
+16000 Hz, 350 ppm, 57620160 frames, max filtered error after warmup 33 us, underruns 0, relocks 0
+Guard timer 2700 s · peak 0.0104448 · frames processed in 100 ms blocks 26987
+44100 Hz, -450 ppm, 158688558 frames, max filtered error after warmup 33 us, underruns 0, relocks 0
+Guard timer 2700 s · peak 0.0105758 · frames processed in 100 ms blocks 27003
+48000 Hz, 125 ppm, 172821600 frames, max filtered error after warmup 31 us, underruns 0, relocks 0
+Guard timer 2700 s · peak 0.0105694 · frames processed in 100 ms blocks 26995
+96000 Hz, -180 ppm, 345537792 frames, max filtered error after warmup 31 us, underruns 0, relocks 0
+test one_hour_four_outputs ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 108.94s
+
+Sáu tệp kiểm tra giải mã ngoại tuyến
+test.aac · 32000 Hz · 20480 frames
+test.flac · 96000 Hz · 57600 frames
+test.m4a · 48000 Hz · 30720 frames
+test.mp3 · 44100 Hz · 27648 frames
+test.ogg · 44100 Hz · 27200 frames
+test.wav · 8000 Hz · 4800 frames
+GPUI TestAppContext, thiết bị giả, không kiểm tra font, GPU hoặc WASAPI thực
+24 GPUI layouts, footer bounds, 12 Escape stops, 12 click stops and selection guards passed
+Mô phỏng âm thanh riêng trên Linux. Không có giao diện. Hai bản chạy đồng thời khi có tải biên dịch.
+0.4 130.609 CPU seconds 7356 KiB max RSS
+0.5 137.617 CPU seconds 7352 KiB max RSS
+CPU giây, chạy xen kẽ mô phỏng 90 giây, 5 lượt và trung vị mỗi bản, khi vẫn đang biên dịch
+04 [5.973, 3.2374, 4.3485, 2.7187, 2.3888] 3.2374
+05 [2.8849, 3.1604, 4.9946, 2.5518, 2.7378] 2.8849
+Chưa chạy trên Windows hoặc tai nghe thật. Không suy ra mức dùng CPU, RAM hoặc GPU của bản Windows từ các phép thử riêng này.

@@ -1,0 +1,2 @@
+# qa/build.rs searches the sources for text that spans lines, so keep LF on Windows too.
+* text=auto eol=lf

@@ -1,0 +1,31 @@
+[package]
+name = "syncbeat"
+version = "0.5.0"
+edition = "2021"
+publish = false
+
+[dependencies]
+symphonia = { version = "0.5.5", default-features = false, features = ["flac","mp3","pcm","wav","ogg","vorbis","aac","isomp4"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+
+[target.'cfg(windows)'.dependencies]
+gpui-kit = {version="=1.1.0", default-features=false, features=["gpui-pre"]}
+cpal = "=0.17.3"
+windows-core = "=0.62.2"
+windows-sys = {version="=0.61.2",features=["Win32_System_ProcessStatus"]}
+wasapi = "=0.28.0"
+winapi_rs = {package="windows",version="=0.62.2",features=["Win32_Media_Audio_Endpoints","Win32_System_Com","Win32_System_Threading","Win32_Security"]}
+rfd = { version = "0.15", default-features = false }
+
+[profile.release]
+strip = true
+opt-level = "s"
+
+[profile.release.package.syncbeat]
+opt-level = 3
+
+[profile.compact]
+inherits = "release"
+lto = "thin"
+codegen-units = 8
