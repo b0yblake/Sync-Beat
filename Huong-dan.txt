@@ -2,7 +2,8 @@ SYNCBEAT 0.5.1 • Windows 11 x64 • Bản thử nghiệm chưa ký số
 =============================================================
 
 Giới hạn tín hiệu số không bảo đảm mức âm tại tai hoặc độ bền tai nghe.
-Mới chạy thử im lặng trên một loa Windows, chưa thử tai nghe Bluetooth.
+Mới chạy thử im lặng trên một loa Windows, chưa thử tai nghe
+hay loa Bluetooth.
 Hãy đóng bản SyncBeat cũ trước khi bắt đầu. Không chạy đồng thời nhiều bản.
 
 GIAO DIỆN GPUI KIT
@@ -71,13 +72,43 @@ CHIA SẺ TỪ MỘT ỨNG DỤNG WINDOWS
    và PID. Bấm Chia sẻ. Khi thay đổi lựa chọn cần xác nhận lại.
 3. Tất cả âm của tiến trình đó và các tiến trình con đều có thể được
    chuyển tiếp. Tránh trình duyệt nhiều thẻ, ứng dụng liên lạc và quảng cáo.
-   Không có lựa chọn thu toàn bộ âm thanh máy. Nếu có nhiều phiên khác
-   nhau, không xác định được nguồn hoặc Windows thiếu hỗ trợ, dùng Tệp nhạc.
+   Chế độ này không thu toàn bộ âm thanh máy. Nếu có nhiều phiên khác nhau,
+   không xác định được nguồn hoặc Windows thiếu hỗ trợ, dùng Tệp nhạc.
 4. Một phiên âm thanh mới trên đầu ra được giám sát có thể dừng cả nhóm,
    kể cả khi phiên mới chưa phát tiếng. Việc tạm dừng, thay đổi tiến trình
    hoặc thiết bị cũng có thể dừng chia sẻ. Không tự nối lại sau khi khóa.
 5. Khi dừng phải dừng cả trình phát gốc. Windows hoặc ứng dụng khác vẫn có
    thể phát riêng, kể cả khi SyncBeat đã tắt. Windows có thể đổi sang loa.
+
+CHẾ ĐỘ RẠP CHO BA LOA
+
+Dùng cho loa đặt trong phòng, không dùng cho tai nghe. Windows phát phim thẳng
+ra loa giữa. SyncBeat nghe đầu ra đó rồi chỉ đưa sang hai loa bên phần tiếng
+riêng của bên trái hoặc bên phải. Lời thoại ở lại loa giữa.
+
+1. Kết nối các loa trong Bluetooth Windows rồi mở Rạp. Loa tự hiện trong
+   hình, không cần bấm Làm mới. Nếu chỉ có hai loa, để trống một bên.
+2. Hình nhìn từ sau ghế, hướng về màn hình. Bấm vào một vị trí để chọn loa.
+   Kéo loa sang vị trí khác hoặc bấm Đổi trái ↔ phải để hoán vị.
+3. Loa giữa phải là đầu ra của Windows. Nếu thẻ Giữa báo chữ đỏ, bấm Mở cài
+   đặt âm thanh và chọn loa giữa. Windows hay tự đổi khi có loa mới kết nối.
+4. Xác nhận đều là loa. Bấm Nghe thử ở từng thẻ để biết loa nào đang ở đâu.
+5. Bấm Bật Rạp rồi mở phim. Chỉnh loa giữa bằng âm lượng Windows, loa bên
+   bằng nút − và + trong SyncBeat. Bắt đầu ở mức nhỏ rồi tăng dần.
+6. Xem xong, bấm Dừng hoặc Esc. Chỉ hai loa bên tắt, phim vẫn phát ở giữa.
+
+• Không đeo tai nghe trong chế độ này. Mức khởi đầu 15%, ngưỡng Windows 40%,
+  bộ lọc tín hiệu và giới hạn 45 phút không áp dụng cho loa trong Rạp.
+• Loa bên phát sau loa giữa khoảng 0,1 giây, cộng hoặc trừ độ trễ riêng của
+  từng loa Bluetooth. Nếu tiếng bên đến sớm, tăng Bù trễ. Nếu tiếng bên nghe
+  như vọng lại, giảm âm lượng bên hoặc thử đặt loa khác ở giữa.
+• Phim mono và đoạn chỉ có lời thoại không có tiếng ở hai bên. Đây là hiệu
+  ứng tách từ phim hai kênh, không phải âm thanh 5.1 thật.
+• Mọi tiếng Windows phát ra loa giữa đều được tính là phim, kể cả thông báo.
+  Nếu đang có tiếng mà SyncBeat vẫn chờ tiếng phim, hãy xem lại đầu ra của
+  Windows. Một số ứng dụng phim có bản quyền cũng có thể chặn việc nghe này.
+• Khi một loa mất kết nối, các loa khác vẫn phát và SyncBeat tự nối lại khi
+  loa trở lại. Rạp tự tắt sau 30 phút không có tiếng phim.
 
 CĂN CHỈNH
 
