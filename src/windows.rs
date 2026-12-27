@@ -322,11 +322,7 @@ fn output<T: SizedSample + FromSample<f32>>(
                 return;
             }
             let now_ms = gate_out.now();
-            let prev = knob
-                .meter
-                .heartbeat
-                .swap(now_ms, std::sync::atomic::Ordering::AcqRel);
-            if prev != 0 && now_ms.saturating_sub(prev) >= safety::LEASE_MS {
+            if !knob.meter.beat(now_ms) && gate_out.armed() {
                 gate_out.trip(safety::GAP);
                 return;
             }
@@ -571,6 +567,27 @@ fn run(plan: Plan, gate: &Arc<Gate>, tx: &Sender<Event>) -> Result<(), String> {
             }
             let _ = finish.send(result);
         });
+    }
+    // Bluetooth can take seconds to start, and only the callbacks tell when it has. Every
+    // output is silent until the first lease below, so waiting here is safe.
+    let opened = gate.now();
+    while let Some(late) = sinks.iter().position(|s| !s.knob.meter.steady(gate.now())) {
+        if let Some(why) = gate.reason() {
+            return Err(why.into());
+        }
+        if cancel.load(Relaxed) {
+            return Ok(());
+        }
+        if gate.now() - opened >= safety::WARMUP_MS {
+            gate.trip(safety::GAP);
+            // The source counts first, as in verify().
+            return Err(format!(
+                "Thiết bị {} · Chưa sẵn sàng sau {} giây. Kết nối lại thiết bị rồi bấm Làm mới.",
+                late + 1 + usize::from(live),
+                safety::WARMUP_MS / 1000
+            ));
+        }
+        thread::sleep(Duration::from_millis(10));
     }
     // Install while all outputs are still silent. Notifications of our own render sessions
     // can still arrive after this point, SessionChange ignores them by process id.

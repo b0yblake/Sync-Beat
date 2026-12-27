@@ -48,6 +48,10 @@ GIỚI HẠN VÀ CÁCH XỬ LÝ KHI BỊ CHẶN
   trăm so với mức thấp nhất quan sát trong phiên, SyncBeat chặn hoặc dừng.
   Khi thông báo ghi số thiết bị, nguồn Windows được tính đầu tiên nếu có,
   sau đó đến các đầu ra được chọn từ trên xuống.
+• Tai nghe Bluetooth có thể cần vài giây để sẵn sàng. SyncBeat chờ mọi
+  đầu ra đã chọn, tối đa 5 giây, rồi mới phát. Trong lúc chờ không có
+  tiếng. Nếu báo chưa sẵn sàng, kết nối lại thiết bị có số trong thông
+  báo, bấm Làm mới rồi chọn lại.
 • Khi bị chặn, dừng nguồn nhạc bên ngoài trước. Tháo tai nghe, kiểm tra
   mức âm và trạng thái thiết bị. Đừng tăng âm lượng để vượt cảnh báo.
   Nếu thiết bị không báo mức Windows, bản này không hỗ trợ phát qua nó.

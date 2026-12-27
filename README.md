@@ -25,7 +25,7 @@ Bản 0.5.0 được biên dịch chéo trên Linux, Rust 1.101.0, đích x86_64
 
 - src/ui.rs dựng điều khiển từ GPUI Kit. src/panel.rs tách điều kiện cho phép phát, giới hạn điều chỉnh, cách tính CPU và lịch cập nhật. src/usage.rs đọc thời gian CPU và working set của chính tiến trình trên Windows. Lấy mẫu bên ngoài callback âm thanh.
 - src/media.rs và src/process_audio.rs đưa PCM qua src/ingress.rs trước Timeline. Đường đo mic không phát lại âm thu. Xung thử nội bộ có trần riêng.
-- src/engine.rs thực hiện đồng bộ và đổi tần số. src/safety.rs giới hạn đầu ra và giữ khóa lỗi chung. src/windows.rs làm im lặng bộ đệm trước khi ghi và kiểm tra lần cuối. src/endpoint.rs theo dõi phiên và âm lượng. src/logbook.rs tổng kết từng đầu ra.
+- src/engine.rs thực hiện đồng bộ và đổi tần số. src/safety.rs giới hạn đầu ra và giữ khóa lỗi chung. src/windows.rs chờ mọi đầu ra chạy đều rồi mới mở khóa phát, làm im lặng bộ đệm trước khi ghi và kiểm tra lần cuối. src/endpoint.rs theo dõi phiên và âm lượng. src/logbook.rs tổng kết từng đầu ra.
 - Trong qa, lệnh cargo run --locked chạy kiểm tra giao diện GPUI trên máy phát triển Linux hoặc Windows. Dùng TestAppContext của GPUI 0.3.0, thay thế thiết bị và hộp chọn tệp bằng dữ liệu mô phỏng. Không mở thiết bị âm thanh. Công cụ này độc lập với tệp phát hành.
 - Chạy cargo run --release --locked --example check_decode -- path/to/local.wav để kiểm tra giải mã ngoại tuyến. Chỉ dùng tệp tin cậy. Khi thay đổi đường âm thanh, chạy lại cả bài mô phỏng dài và bài trên thiết bị thật, cargo test --locked --release --test device -- --ignored. Bài này cần một đầu ra Windows ở mức 1–40%, không có ứng dụng khác đang phát, và chỉ gửi im lặng.
 

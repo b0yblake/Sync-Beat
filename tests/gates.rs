@@ -161,6 +161,35 @@ fn lease_includes_verification_time_and_output_stalls() {
     assert!(!m.callback_ok(50, 495));
 }
 #[test]
+fn slow_outputs_are_waited_for_in_silence() {
+    let g = gate();
+    let m = Arc::new(Meter::default());
+    let mut guard = Guard::new(48000, false, m.clone(), g.clone());
+    let mut call = |now| {
+        let whole = m.beat(now);
+        assert!(!guard.begin_block_at(now), "sound before all outputs run");
+        whole
+    };
+    // First call after 1.4 s, one more, a pause of 0.9 s, then a call every 10 ms.
+    assert!(!m.steady(1399));
+    assert!(call(1400) && call(1410));
+    assert!(!m.steady(1410) && !m.steady(2309));
+    assert!(!call(2310));
+    for now in (2320..2560).step_by(10) {
+        assert!(call(now));
+        assert!(!m.steady(now));
+    }
+    assert!(call(2560));
+    assert!(m.steady(2560) && m.steady(2809));
+    assert!(!m.steady(2810), "an output that pauses again is not ready");
+    assert!(!g.armed());
+    assert_eq!(g.fault.load(Relaxed), 0);
+    // Playback keeps the strict rule: from the first lease on, a pause is a fault.
+    g.renew(2561);
+    assert!(g.armed() && guard.begin_block_at(2570));
+    assert!(m.beat(2809) && !m.beat(2809 + LEASE_MS));
+}
+#[test]
 fn final_check_discards_prefix_for_stop_mute_fault_and_timeout() {
     for event in 0..4 {
         let g = gate();

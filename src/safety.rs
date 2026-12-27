@@ -19,6 +19,7 @@ pub const SESSION_SECS: u64 = 45 * 60;
 pub const TEST_SECS: u64 = 10;
 pub const RMS_LIMIT: f64 = 0.031; // 20 consecutive 100 ms windows on the louder channel
 pub const LEASE_MS: u64 = 250;
+pub const WARMUP_MS: u64 = 5000; // for outputs to start, all of them silent
 
 pub struct VolumePolicy {
     low: AtomicU32,
@@ -65,6 +66,7 @@ pub struct Meter {
     pub windows: AtomicU64,
     pub os: AtomicU32,
     pub heartbeat: AtomicU64,
+    run: AtomicU64, // first callback since the last pause
 }
 pub fn db(bits: u32) -> String {
     let v = f32::from_bits(bits);
@@ -75,6 +77,24 @@ pub fn db(bits: u32) -> String {
     }
 }
 impl Meter {
+    // First step of every output callback. False after a pause too long for playback.
+    pub fn beat(&self, now: u64) -> bool {
+        let now = now.max(1);
+        let last = self.heartbeat.load(Acquire);
+        let paused = last != 0 && now.saturating_sub(last) >= LEASE_MS;
+        if paused || last == 0 {
+            // Stored first, so that steady() cannot pair a new beat with an old run.
+            self.run.store(now, Release);
+        }
+        self.heartbeat.store(now, Release);
+        !paused
+    }
+    // The output has started: no such pause for as long as playback would allow one.
+    pub fn steady(&self, now: u64) -> bool {
+        let last = self.heartbeat.load(Acquire);
+        last.saturating_sub(self.run.load(Acquire)) >= LEASE_MS
+            && now.saturating_sub(last) < LEASE_MS
+    }
     pub fn callback_ok(&self, start: u64, now: u64) -> bool {
         now.saturating_sub(start.max(self.heartbeat.load(Acquire))) < LEASE_MS
     }
@@ -156,6 +176,10 @@ impl Gate {
             return;
         }
         self.expires.store(ts.saturating_add(LEASE_MS), Release);
+    }
+    // Before the first lease every output is silent, so a pause there is no fault.
+    pub fn armed(&self) -> bool {
+        self.expires.load(Acquire) != 0
     }
     pub fn trip(&self, code: u32) {
         let _ = self.fault.compare_exchange(0, code, Release, Relaxed);
