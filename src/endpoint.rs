@@ -5,12 +5,13 @@ use winapi_rs::{
     Win32::{
         Foundation::{CloseHandle, GetLastError, ERROR_ALREADY_EXISTS, HANDLE},
         Media::Audio::{
-            Endpoints::IAudioEndpointVolume, IMMDevice, IMMDeviceEnumerator, MMDeviceEnumerator,
-            DEVICE_STATE_ACTIVE,
+            eConsole, eRender, Endpoints::IAudioEndpointVolume, IMMDevice, IMMDeviceEnumerator,
+            MMDeviceEnumerator, DEVICE_STATE_ACTIVE,
         },
         System::{
             Com::{
-                CoCreateInstance, CoInitializeEx, CoUninitialize, CLSCTX_ALL, COINIT_MULTITHREADED,
+                CoCreateInstance, CoInitializeEx, CoTaskMemFree, CoUninitialize, CLSCTX_ALL,
+                COINIT_MULTITHREADED,
             },
             Threading::CreateMutexW,
         },
@@ -98,6 +99,43 @@ impl Watch {
             .check(active, muted, level)
             .map_err(str::to_owned)?;
         Ok(level)
+    }
+    // Muted state and level without the headphone policy. None once the output is gone.
+    pub fn peek(&self) -> Option<(bool, f32)> {
+        // SAFETY: getters on owned interfaces, still on the creating thread.
+        unsafe {
+            if self.dev.GetState().ok()? != DEVICE_STATE_ACTIVE {
+                return None;
+            }
+            Some((
+                self.volume.GetMute().ok()?.as_bool(),
+                self.volume.GetMasterVolumeLevelScalar().ok()?,
+            ))
+        }
+    }
+}
+// The output that Windows plays to and all active outputs. Far cheaper than a full scan.
+pub fn glance() -> Result<(Option<String>, Vec<String>)> {
+    // SAFETY: apartment is active on this thread. Each identifier is copied, then its
+    // buffer goes back to the allocator that WASAPI used for it.
+    unsafe {
+        let id = |dev: &IMMDevice| -> Result<String> {
+            let raw = dev.GetId()?;
+            let text = raw.to_string();
+            CoTaskMemFree(Some(raw.0.cast()));
+            Ok(format!("wasapi:{}", text?))
+        };
+        let devices: IMMDeviceEnumerator = CoCreateInstance(&MMDeviceEnumerator, None, CLSCTX_ALL)?;
+        let main = devices
+            .GetDefaultAudioEndpoint(eRender, eConsole)
+            .and_then(|d| id(&d))
+            .ok();
+        let list = devices.EnumAudioEndpoints(eRender, DEVICE_STATE_ACTIVE)?;
+        let mut all = Vec::new();
+        for i in 0..list.GetCount()? {
+            all.push(id(&list.Item(i)?)?);
+        }
+        Ok((main, all))
     }
 }
 

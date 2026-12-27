@@ -1,6 +1,8 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 #![deny(unsafe_code)]
 #[cfg(windows)]
+mod room;
+#[cfg(windows)]
 mod ui;
 #[cfg(windows)]
 mod windows;
@@ -22,6 +24,8 @@ fn main() {
 mod endpoint;
 #[cfg(windows)]
 mod process_audio;
+#[cfg(windows)]
+mod theater;
 
 #[cfg(windows)]
 mod logbook;

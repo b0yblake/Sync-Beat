@@ -1,4 +1,5 @@
 #![forbid(unsafe_code)]
+pub mod cinema;
 pub mod engine;
 pub mod ingress;
 pub mod media;

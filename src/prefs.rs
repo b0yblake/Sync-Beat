@@ -19,12 +19,15 @@ impl Default for Level {
 pub struct Prefs {
     pub devices: BTreeMap<String, Level>,
     pub buffer: u32,
+    #[serde(default)]
+    pub cinema: crate::cinema::Saved,
 }
 impl Default for Prefs {
     fn default() -> Self {
         Self {
             devices: BTreeMap::new(),
             buffer: 60,
+            cinema: Default::default(),
         }
     }
 }
@@ -46,6 +49,10 @@ impl Prefs {
             level.local = level.local.min(crate::engine::MAX_DELAY);
             level.live = level.live.min(crate::engine::MAX_DELAY);
             level.volume = level.volume.min(crate::safety::START);
+        }
+        for s in p.cinema.speakers.values_mut() {
+            s.volume = s.volume.min(100);
+            s.delay = s.delay.min(crate::engine::MAX_DELAY);
         }
         p
     }

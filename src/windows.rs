@@ -9,7 +9,7 @@ use cpal::{
 };
 use std::{
     sync::{
-        atomic::{AtomicBool, Ordering::Relaxed},
+        atomic::{AtomicBool, AtomicU32, Ordering::Relaxed},
         mpsc::{self, Receiver, Sender},
         Arc, Mutex,
     },
@@ -26,6 +26,8 @@ pub struct Endpoint {
     pub name: String,
     pub format: String,
     pub app: Option<Identity>,
+    pub bluetooth: bool,
+    pub main: bool, // Windows plays to this output now
 }
 fn id(d: &Device) -> String {
     d.id().map(|x| x.to_string()).unwrap_or_default()
@@ -53,15 +55,18 @@ pub fn scan(mic: bool) -> Result<Vec<Endpoint>, String> {
         if key.is_empty() {
             continue;
         }
-        let name = d
-            .description()
+        let info = d.description().ok();
+        let bluetooth = info
+            .as_ref()
+            .is_some_and(|i| i.interface_type() == cpal::InterfaceType::Bluetooth);
+        let name = info
             .map(|info| {
                 info.extended()
                     .first()
                     .cloned()
                     .unwrap_or_else(|| info.name().to_owned())
             })
-            .unwrap_or_else(|_| "Thiết bị Windows".into());
+            .unwrap_or_else(|| "Thiết bị Windows".into());
         let cfg = if mic {
             d.default_input_config()
         } else {
@@ -84,15 +89,17 @@ pub fn scan(mic: bool) -> Result<Vec<Endpoint>, String> {
         };
         items.push(Endpoint {
             app,
+            bluetooth,
+            main: Some(&key) == default.as_ref(),
             id: key,
             name,
             format,
         });
     }
-    items.sort_by_key(|d| Some(&d.id) != default.as_ref());
+    items.sort_by_key(|d| !d.main);
     Ok(items)
 }
-fn lookup(key: &str, mic: bool) -> Result<Device, String> {
+pub(crate) fn lookup(key: &str, mic: bool) -> Result<Device, String> {
     cpal::default_host()
         .devices()
         .map_err(|e| e.to_string())?
@@ -112,6 +119,15 @@ pub enum Mode {
     File(Arc<syncbeat::media::Selection>),
     Test,
     Measure(String),
+    Cinema(Hall),
+    Chime,
+}
+// The center speaker and, for each target, the side it plays. See theater.rs.
+#[derive(Clone)]
+pub struct Hall {
+    pub center: String,
+    pub level: Arc<safety::Meter>,
+    pub lanes: Vec<Arc<AtomicU32>>,
 }
 pub struct Plan {
     pub mode: Mode,
@@ -120,6 +136,7 @@ pub struct Plan {
 }
 pub enum Event {
     Status(String, String),
+    Lost(String, bool),
     Note(String),
     Error(String),
     Measured(Vec<(String, u32)>),
@@ -147,10 +164,15 @@ pub fn launch(plan: Plan) -> Active {
             Mode::Measure(_) => ("measure", plan.targets.len() as u64 * 2 + 15),
             Mode::File(_) => ("file", safety::SESSION_SECS),
             Mode::System(..) => ("mirror", safety::SESSION_SECS),
+            Mode::Cinema(_) => ("cinema", 0),
+            Mode::Chime => ("chime", 0),
         };
         let meters: Vec<_> = plan.targets.iter().map(|(_, k)| k.clone()).collect();
         let gate = Arc::new(Gate::new(cancel.clone(), seconds));
-        let mut result = run(plan, &gate, &tx);
+        let mut result = match plan.mode {
+            Mode::Cinema(_) | Mode::Chime => crate::theater::run(plan, &gate, &tx),
+            _ => run(plan, &gate, &tx),
+        };
         // The beat test is meant to run until its timer. That end is not an error.
         if kind == "test" && gate.fault.load(Relaxed) == safety::TIME {
             result = Ok(());
@@ -161,7 +183,7 @@ pub fn launch(plan: Plan) -> Active {
             _ if cancel.load(Relaxed) => "stopped",
             _ => "complete",
         };
-        if logbook::record(kind, &meters, gate.now(), status).is_err() {
+        if kind != "chime" && logbook::record(kind, &meters, gate.now(), status).is_err() {
             let _ = tx.send(Event::LogFailed);
         }
         if let Err(e) = result {
@@ -176,7 +198,7 @@ pub fn launch(plan: Plan) -> Active {
     }
 }
 
-fn format(d: &Device, mic: bool) -> Result<(StreamConfig, SampleFormat), String> {
+pub(crate) fn format(d: &Device, mic: bool) -> Result<(StreamConfig, SampleFormat), String> {
     let c = if mic {
         d.default_input_config()
     } else {

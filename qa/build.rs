@@ -2,6 +2,7 @@
 use std::{env, fs, path::PathBuf};
 fn main() {
     println!("cargo:rerun-if-changed=../src/ui.rs");
+    println!("cargo:rerun-if-changed=../src/hall.rs");
     println!("cargo:rerun-if-changed=../src/windows.rs");
     let out = PathBuf::from(env::var_os("OUT_DIR").unwrap());
     let mut ui = fs::read_to_string("../src/ui.rs").unwrap();
@@ -12,6 +13,8 @@ fn main() {
         "",
     );
     fs::write(out.join("view.rs"), ui).unwrap();
+    // The view looks for its cinema page next to itself.
+    fs::copy("../src/hall.rs", out.join("hall.rs")).unwrap();
     fs::write(
         out.join("devices.rs"),
         format!(

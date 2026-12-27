@@ -7,6 +7,8 @@ mod endpoint;
 mod logbook;
 #[path = "../src/process_audio.rs"]
 mod process_audio;
+#[path = "../src/theater.rs"]
+mod theater;
 #[path = "../src/windows.rs"]
 mod windows;
 use std::{

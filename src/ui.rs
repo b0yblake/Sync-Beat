@@ -8,11 +8,14 @@ use std::{
     },
     time::{Duration, Instant},
 };
+use syncbeat::cinema::Spot;
 use syncbeat::panel::{self, Page};
 use syncbeat::{
     engine::{Controls, MAX_DELAY},
     prefs::Prefs,
 };
+#[path = "hall.rs"]
+mod hall;
 
 const INK: u32 = 0x162840;
 const MUTED: u32 = 0x526982;
@@ -51,6 +54,8 @@ pub fn run() {
                 Desk::bind_stop(w, cx);
                 cx.observe_window_activation(w, |a, w, cx| {
                     a.foreground = w.is_window_active() && w.is_visible();
+                    a.look(true);
+                    a.arm(cx);
                     cx.notify()
                 })
                 .detach();
@@ -74,8 +79,11 @@ struct Row {
     pick: bool,
     c: Arc<Controls>,
     status: String,
+    lost: bool,
 }
 type Scan = Result<(Vec<Endpoint>, Vec<Endpoint>), String>;
+// The output Windows plays to, and all outputs. None when Windows did not answer.
+type Glance = Option<(Option<String>, Vec<String>)>;
 #[derive(Default)]
 struct Desk {
     focus: Option<FocusHandle>,
@@ -101,6 +109,8 @@ struct Desk {
     save_error: bool,
     approved: bool,
     removed: bool,
+    hall: hall::Stand,
+    peek: Option<Receiver<Glance>>,
 }
 impl Desk {
     fn bind_stop(window: &Window, cx: &mut Context<Self>) {
@@ -113,6 +123,9 @@ impl Desk {
                 let _ = this.update(cx, |a, cx| {
                     if a.session.is_some() {
                         a.act(Op::Stop, false, cx);
+                        cx.stop_propagation();
+                    } else if a.hall.open.is_some() {
+                        a.act(Op::Close, false, cx);
                         cx.stop_propagation();
                     }
                 });
@@ -132,6 +145,12 @@ impl Desk {
         self.removed = false;
         self.note = "Đang tìm thiết bị…".into();
         self.error.clear();
+        thread_scan(tx);
+    }
+    // Same as scan, but the page keeps showing the old list until the new one is there.
+    fn rescan(&mut self) {
+        let (tx, rx) = mpsc::channel();
+        self.scan = Some(rx);
         thread_scan(tx);
     }
     fn live(&self) -> bool {
@@ -174,13 +193,16 @@ impl Desk {
         if self.armed {
             return;
         }
+        let cinema = self.page == Page::Cinema && self.foreground;
         let Some(ms) = panel::interval(
-            self.scan.is_some(),
+            self.scan.is_some() || self.peek.is_some(),
             self.session.is_some(),
             self.foreground,
             self.details,
             self.dirty.is_some(),
-        ) else {
+        )
+        .map(|ms| if cinema { ms.min(panel::METER_MS) } else { ms })
+        .or(cinema.then_some(panel::LOOK_MS)) else {
             return;
         };
         self.armed = true;
@@ -193,6 +215,8 @@ impl Desk {
                 let active = a.session.is_some();
                 let problem = a.save_error;
                 a.tick();
+                let changed = a.looked();
+                a.look(false);
                 let clock = a
                     .session
                     .as_ref()
@@ -203,9 +227,12 @@ impl Desk {
                 if active && a.session.is_none() {
                     a.usage = Default::default();
                 }
-                if (active
-                    && (a.session.is_none()
-                        || a.foreground && (a.details || clock != a.last_clock || clock == 0)))
+                let meters = active && a.foreground && a.page == Page::Cinema;
+                if meters
+                    || changed
+                    || (active
+                        && (a.session.is_none()
+                            || a.foreground && (a.details || clock != a.last_clock || clock == 0)))
                     || (scanning && a.scan.is_none())
                     || a.save_error != problem
                 {
@@ -241,9 +268,11 @@ impl Desk {
                             pick: false,
                             c: Arc::default(),
                             status: String::new(),
+                            lost: false,
                         })
                         .collect();
                     self.load_levels();
+                    self.take_seats();
                     self.measured.clear();
                 }
                 Ok(Err(e)) => {
@@ -269,15 +298,25 @@ impl Desk {
                         row.status = text;
                     }
                 }
+                Ok(Event::Lost(key, lost)) => {
+                    if let Some(row) = self.list.iter_mut().find(|r| r.dev.id == key) {
+                        row.lost = lost;
+                    }
+                }
                 Ok(Event::Measured(pairs)) => self.measured = pairs,
                 Ok(Event::Done) | Err(TryRecvError::Disconnected) => {
                     self.session = None;
                     self.approved = false;
                     self.removed = false;
+                    for r in &mut self.list {
+                        r.lost = false;
+                    }
                     for r in &self.list {
                         r.c.volume.fetch_min(syncbeat::safety::START, Relaxed);
                     }
-                    self.note = if self.measured.is_empty() {
+                    self.note = if self.page == Page::Cinema {
+                        self.hall_ended().into()
+                    } else if self.measured.is_empty() {
                         "SyncBeat đã dừng".into()
                     } else {
                         "Đã đo xong · Xem mức bù trước khi lưu".into()
@@ -288,6 +327,9 @@ impl Desk {
         }
     }
     fn start(&mut self) {
+        if self.page == Page::Cinema {
+            return self.start_hall();
+        }
         if !self.ready() {
             return;
         }
@@ -307,6 +349,7 @@ impl Desk {
             Page::File => Mode::File(self.file.clone().unwrap()),
             Page::Test => Mode::Test,
             Page::Measure => Mode::Measure(self.mics[self.mic].id.clone()),
+            Page::Cinema => return,
         };
         let live = self.live();
         let mut targets = Vec::new();
@@ -372,12 +415,25 @@ enum Op {
     Apply(bool),
     Start,
     Stop,
+    // Cinema page, see hall.rs
+    Open(Spot),
+    Close,
+    Seat(Spot, Option<usize>),
+    Swap(Spot, Spot),
+    Speakers,
+    Chime(Spot),
+    Gain(Spot, i32),
+    Late(Spot, i32),
+    Sound,
 }
 impl Desk {
     fn busy(&self) -> bool {
         self.choosing || self.scan.is_some() || self.session.is_some()
     }
     fn ready(&self) -> bool {
+        if self.page == Page::Cinema {
+            return self.hall_ready();
+        }
         if self.busy() {
             return false;
         }
@@ -389,6 +445,7 @@ impl Desk {
             Page::File => self.file.is_some(),
             Page::Measure => self.mic < self.mics.len(),
             Page::Test => true,
+            Page::Cinema => false,
         };
         self.page.ready(
             self.count(),
@@ -481,7 +538,12 @@ impl Desk {
     }
     fn act(&mut self, op: Op, shift: bool, cx: &mut Context<Self>) {
         use Op::*;
-        let busy = self.busy();
+        // A test sound never blocks the cinema page. Any other choice ends it first.
+        if self.ringing() && !matches!(op, Stop | Chime(_) | Gain(..) | Details | Journal) {
+            self.session = None;
+            self.note = self.hall_ended().into();
+        }
+        let busy = self.busy() && !self.ringing();
         let live = self.live();
         let playing = self.session.is_some();
         if busy
@@ -489,6 +551,7 @@ impl Desk {
                 op,
                 Stop | Vol(..) | Mute(_) | Lag(..) | Details | Relock | Journal
             )
+            && !matches!(op, Gain(..) | Late(..) | Swap(..))
         {
             return;
         }
@@ -513,7 +576,15 @@ impl Desk {
                     for r in &mut self.list {
                         r.status.clear();
                     }
+                    if p == Page::Cinema {
+                        self.take_seats();
+                        self.look(true);
+                    }
                 }
+            }
+            Refresh if self.page == Page::Cinema => {
+                self.error.clear();
+                self.rescan();
             }
             Refresh => self.scan(),
             Bluetooth => {
@@ -628,6 +699,8 @@ impl Desk {
                 }
             }
             Apply(for_live) => self.apply(for_live),
+            Open(_) | Close | Seat(..) | Swap(..) | Speakers | Chime(_) | Gain(..) | Late(..)
+            | Sound => self.act_hall(op, shift),
         }
         self.arm(cx);
         cx.notify();
@@ -654,6 +727,15 @@ fn title(s: impl Into<SharedString>) -> Div {
 }
 fn small(s: impl Into<SharedString>) -> Div {
     label(s, 13., MUTED)
+}
+fn scroller() -> Stateful<Div> {
+    col()
+        .id("output-list")
+        .overflow_y_scroll()
+        .min_h_0()
+        .flex_1()
+        .p(px(22.))
+        .gap(px(12.))
 }
 fn card() -> Div {
     col()
@@ -892,6 +974,7 @@ impl Desk {
                     ));
                 }
             }
+            Page::Cinema => (), // has its own page, see hall.rs
         }
         panel
     }
@@ -965,139 +1048,11 @@ impl Desk {
         }
         root
     }
-    fn footer(&self, cx: &Context<Self>) -> Div {
-        let active = self.session.as_ref();
-        let (text, color) = if !self.error.is_empty() {
-            (self.error.clone(), RED)
-        } else if self.save_error {
-            ("Không ghi được cấu hình hoặc nhật ký.".into(), RED)
-        } else if !self.note.is_empty() {
-            (self.note.clone(), INK)
-        } else if self.count() == 0 {
-            ("Chọn ít nhất một đầu ra.".into(), MUTED)
-        } else if self.page == Page::File && self.file.is_none() {
-            ("Chọn tệp nhạc để bắt đầu.".into(), MUTED)
-        } else if !self.ready() {
-            ("Kiểm tra nguồn và xác nhận trước khi phát.".into(), MUTED)
-        } else {
-            ("Sẵn sàng phát".into(), TEAL)
-        };
-        let mut line = row().gap(px(14.)).child(
-            col()
-                .gap(px(3.))
-                .flex_1()
-                .min_w_0()
-                .child(label(text, 14., color).font_weight(FontWeight::SEMIBOLD))
-                .child(small(
-                    "Giới hạn Windows 40%   ·   Đỉnh số ≤ −24 dBFS   ·   Chưa đo mức âm tại tai",
-                )),
-        );
-        if let Some(s) = active {
-            let t = s.since.elapsed().as_secs();
-            line = line.child(title(format!("{:02}:{:02}", t / 60, t % 60)));
-            if self.page != Page::Measure {
-                line = line.child(control(cx, "Căn lại", Op::Relock, true));
-            }
-            line = line.child(button(
-                cx,
-                "Dừng  ·  Esc",
-                Op::Stop,
-                StyleBtn::Stop,
-                !s.stop.load(Relaxed),
-            ));
-        } else {
-            let label = match self.page {
-                Page::File => "Phát nhạc",
-                Page::System => "Chia sẻ",
-                Page::Test => "Thử nhịp",
-                Page::Measure => "Bắt đầu đo",
-            };
-            line = line.child(button(
-                cx,
-                label,
-                Op::Start,
-                StyleBtn::Primary,
-                self.ready(),
-            ));
-        }
-        line.flex_shrink_0()
-            .bg(rgb(WHITE))
-            .border_t_1()
-            .border_color(rgb(LINE))
-            .px(px(22.))
-            .py(px(16.))
-    }
-}
-impl Render for Desk {
-    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+    // Pages with a list of outputs, everything except cinema.
+    fn outputs(&self, cx: &Context<Self>) -> Stateful<Div> {
         use Op::*;
         let idle = !self.busy();
-        let head = row()
-            .flex_shrink_0()
-            .bg(rgb(INK))
-            .px(px(22.))
-            .py(px(14.))
-            .child(mark())
-            .child(label("SyncBeat", 22., WHITE).font_weight(FontWeight::BOLD))
-            .child(label("0.5.1", 12., 0xa5c1d4))
-            .child(div().flex_1())
-            .child(button(
-                cx,
-                "Bluetooth Windows",
-                Bluetooth,
-                StyleBtn::Dark,
-                idle,
-            ))
-            .child(button(cx, "Nhật ký", Journal, StyleBtn::Dark, true))
-            .child(button(
-                cx,
-                if self.scan.is_some() {
-                    "Đang tìm…"
-                } else {
-                    "Làm mới"
-                },
-                Refresh,
-                StyleBtn::Dark,
-                idle,
-            ));
-        let mut nav = row()
-            .flex_shrink_0()
-            .bg(rgb(WHITE))
-            .border_b_1()
-            .border_color(rgb(LINE))
-            .px(px(22.))
-            .py(px(10.));
-        for (p, s) in [
-            (Page::File, "Tệp nhạc"),
-            (Page::System, "Âm thanh Windows"),
-            (Page::Test, "Thử nhịp"),
-            (Page::Measure, "Đo bằng mic"),
-        ] {
-            nav = nav.child(toggle(
-                cx,
-                s,
-                Tab(p),
-                self.page == p,
-                idle || p == self.page,
-            ));
-        }
-        nav = nav.child(div().flex_1()).child(label(
-            if self.session.is_some() {
-                "Đang chạy"
-            } else {
-                "Chờ phát"
-            },
-            13.,
-            TEAL,
-        ));
-        let mut body = col()
-            .id("output-list")
-            .overflow_y_scroll()
-            .min_h_0()
-            .flex_1()
-            .p(px(22.))
-            .gap(px(12.))
-            .child(self.source_panel(cx));
+        let mut body = scroller().child(self.source_panel(cx));
         if self.details && self.session.is_some() && !self.usage.text.is_empty() {
             body = body.child(
                 label(format!("SyncBeat   ·   {}", self.usage.text), 13., TEAL).flex_shrink_0(),
@@ -1151,7 +1106,145 @@ impl Render for Desk {
         {
             body = body.child(self.output(i, r, cx));
         }
-        body=body.child(small("Khởi đầu ≤ 15%   ·   Shift và nút − / + để chỉnh 5% hoặc 20 ms   ·   Phiên nhạc tối đa 45 phút").flex_shrink_0());
+        body.child(small("Khởi đầu ≤ 15%   ·   Shift và nút − / + để chỉnh 5% hoặc 20 ms   ·   Phiên nhạc tối đa 45 phút").flex_shrink_0())
+    }
+    fn footer(&self, cx: &Context<Self>) -> Div {
+        let active = self.session.as_ref();
+        let (text, color) = if !self.error.is_empty() {
+            (self.error.clone(), RED)
+        } else if self.save_error {
+            ("Không ghi được cấu hình hoặc nhật ký.".into(), RED)
+        } else if !self.note.is_empty() {
+            (self.note.clone(), INK)
+        } else if self.page == Page::Cinema {
+            let (text, color) = self.hall_hint();
+            (text.into(), color)
+        } else if self.count() == 0 {
+            ("Chọn ít nhất một đầu ra.".into(), MUTED)
+        } else if self.page == Page::File && self.file.is_none() {
+            ("Chọn tệp nhạc để bắt đầu.".into(), MUTED)
+        } else if !self.ready() {
+            ("Kiểm tra nguồn và xác nhận trước khi phát.".into(), MUTED)
+        } else {
+            ("Sẵn sàng phát".into(), TEAL)
+        };
+        let mut line = row().gap(px(14.)).child(
+            col()
+                .gap(px(3.))
+                .flex_1()
+                .min_w_0()
+                .child(label(text, 14., color).font_weight(FontWeight::SEMIBOLD))
+                .child(small(if self.page == Page::Cinema {
+                    "Phim đi thẳng từ Windows tới loa giữa   ·   Không ghi lại âm thanh   ·   Chưa đo mức âm tại tai"
+                } else {
+                    "Giới hạn Windows 40%   ·   Đỉnh số ≤ −24 dBFS   ·   Chưa đo mức âm tại tai"
+                })),
+        );
+        if let Some(s) = active {
+            let t = s.since.elapsed().as_secs();
+            line = line.child(title(format!("{:02}:{:02}", t / 60, t % 60)));
+            if !matches!(self.page, Page::Measure | Page::Cinema) {
+                line = line.child(control(cx, "Căn lại", Op::Relock, true));
+            }
+            line = line.child(button(
+                cx,
+                "Dừng  ·  Esc",
+                Op::Stop,
+                StyleBtn::Stop,
+                !s.stop.load(Relaxed),
+            ));
+        } else {
+            let label = match self.page {
+                Page::File => "Phát nhạc",
+                Page::System => "Chia sẻ",
+                Page::Test => "Thử nhịp",
+                Page::Measure => "Bắt đầu đo",
+                Page::Cinema => "Bật Rạp",
+            };
+            line = line.child(button(
+                cx,
+                label,
+                Op::Start,
+                StyleBtn::Primary,
+                self.ready(),
+            ));
+        }
+        line.flex_shrink_0()
+            .bg(rgb(WHITE))
+            .border_t_1()
+            .border_color(rgb(LINE))
+            .px(px(22.))
+            .py(px(16.))
+    }
+}
+impl Render for Desk {
+    fn render(&mut self, w: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        use Op::*;
+        let idle = !self.busy();
+        let head = row()
+            .flex_shrink_0()
+            .bg(rgb(INK))
+            .px(px(22.))
+            .py(px(14.))
+            .child(mark())
+            .child(label("SyncBeat", 22., WHITE).font_weight(FontWeight::BOLD))
+            .child(label("0.5.1", 12., 0xa5c1d4))
+            .child(div().flex_1())
+            .child(button(
+                cx,
+                "Bluetooth Windows",
+                Bluetooth,
+                StyleBtn::Dark,
+                idle,
+            ))
+            .child(button(cx, "Nhật ký", Journal, StyleBtn::Dark, true))
+            .child(button(
+                cx,
+                if self.scan.is_some() {
+                    "Đang tìm…"
+                } else {
+                    "Làm mới"
+                },
+                Refresh,
+                StyleBtn::Dark,
+                idle,
+            ));
+        let mut nav = row()
+            .flex_shrink_0()
+            .bg(rgb(WHITE))
+            .border_b_1()
+            .border_color(rgb(LINE))
+            .px(px(22.))
+            .py(px(10.));
+        for (p, s) in [
+            (Page::File, "Tệp nhạc"),
+            (Page::System, "Âm thanh Windows"),
+            (Page::Cinema, "Rạp"),
+            (Page::Test, "Thử nhịp"),
+            (Page::Measure, "Đo bằng mic"),
+        ] {
+            nav = nav.child(toggle(
+                cx,
+                s,
+                Tab(p),
+                self.page == p,
+                idle || p == self.page,
+            ));
+        }
+        nav = nav.child(div().flex_1()).child(label(
+            if self.session.is_some() {
+                "Đang chạy"
+            } else {
+                "Chờ phát"
+            },
+            13.,
+            TEAL,
+        ));
+        let body = if self.page == Page::Cinema {
+            self.hall_page(w.viewport_size(), cx)
+        } else {
+            self.outputs(cx)
+        };
         col()
             .gap_0()
             .size_full()

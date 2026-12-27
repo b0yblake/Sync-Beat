@@ -7,6 +7,7 @@ pub enum Page {
     File,
     Test,
     Measure,
+    Cinema,
 }
 impl Page {
     pub fn ready(self, count: usize, source: bool, confirm: bool, audible: bool) -> bool {
@@ -16,16 +17,21 @@ impl Page {
                 Self::System => source && confirm,
                 Self::Test => confirm && audible,
                 Self::Measure => count >= 2 && source && confirm && audible,
+                Self::Cinema => source && confirm,
             }
     }
     pub fn max_volume(self, playing: bool) -> u32 {
-        if playing && self != Self::Measure {
+        if self == Self::Cinema || playing && self != Self::Measure {
             100
         } else {
             START
         }
     }
 }
+// Level display of cinema mode, only while its window is in front.
+pub const METER_MS: u64 = 100;
+// How often the same page looks for speakers that came or went, also only in front.
+pub const LOOK_MS: u64 = 2000;
 pub fn interval(
     scanning: bool,
     playing: bool,

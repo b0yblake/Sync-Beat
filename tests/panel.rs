@@ -32,11 +32,21 @@ fn approval_and_microphone_are_required() {
     assert!(!Page::Measure.ready(2, true, true, false));
     assert!(!Page::Measure.ready(1, true, true, true));
     assert!(!Page::Measure.ready(2, false, true, true));
+    // Cinema: one side speaker, a center, and the word of the user that all are speakers.
+    assert!(Page::Cinema.ready(1, true, true, true));
+    assert!(!Page::Cinema.ready(0, true, true, true));
+    assert!(!Page::Cinema.ready(2, false, true, true));
+    assert!(!Page::Cinema.ready(2, true, false, true));
 }
 #[test]
 fn adjustments_cannot_wrap_or_raise_startup_limit() {
     assert_eq!(volume_step(15, 1, Page::System, false), 15);
     assert_eq!(volume_step(15, 1, Page::Measure, true), 15);
+    // Only cinema may start above the headphone limit.
+    for page in [Page::System, Page::File, Page::Test, Page::Measure] {
+        assert_eq!(page.max_volume(false), syncbeat::safety::START);
+    }
+    assert_eq!(Page::Cinema.max_volume(false), 100);
     assert_eq!(volume_step(99, 1, Page::File, true), 100);
     assert_eq!(volume_step(0, -1, Page::File, true), 0);
     assert_eq!(delay_step(4, -1, true), 0);
