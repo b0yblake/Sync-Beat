@@ -1,4 +1,4 @@
-// One stereo history per source, one independent playhead per endpoint.
+// One stereo history per source, one independent playhead per output.
 // The single writer publishes complete blocks. Slow readers seek to the clock,
 // never hold up capture and never drain stale audio after a disconnect.
 use std::sync::{
@@ -6,9 +6,8 @@ use std::sync::{
         AtomicBool, AtomicI32, AtomicU32, AtomicU64,
         Ordering::{Acquire, Relaxed, Release},
     },
-    Arc,
+    Arc, Mutex, MutexGuard, PoisonError,
 };
-use std::time::Instant;
 
 pub type Frame = [f32; 2];
 pub const MAX_DELAY: u32 = 600;
@@ -24,71 +23,19 @@ pub fn clean(x: f32) -> f32 {
     }
 }
 
-// Conventional WAVE channel order. Discard LFE, use equal surround weights.
-pub fn stereo(n: usize, sample: impl Fn(usize) -> f32) -> Frame {
-    if n == 1 {
-        return [clean(sample(0)); 2];
-    }
-    if n < 2 {
-        return [0.; 2];
-    }
-    let mut lr = [sample(0), sample(1)];
-    let center = if n == 3 || n >= 5 {
-        0.7071 * sample(2)
-    } else {
-        0.
-    };
-    let rear = match n {
-        4 => 2,
-        5 => 3,
-        6.. => 4,
-        _ => n,
-    };
-    let mut scale = 1.0 + if n == 3 || n >= 5 { 0.7071 } else { 0. };
-    for (i, j) in (rear..n).enumerate() {
-        if i % 2 == 0 {
-            scale += 0.5;
-        }
-        lr[i % 2] += 0.5 * sample(j);
-    }
-    lr.map(|x| clean((x + center) / scale))
-}
-
 pub struct Timeline {
     pub rate: u32,
-    pub live: bool,
     data: Box<[AtomicU64]>,
     end: AtomicU64,
-    epoch: Instant,
-    start_us: AtomicU64,
-    pub stop: AtomicBool,
-    pub finished: AtomicBool,
 }
 impl Timeline {
-    pub fn new(rate: u32, live: bool) -> Self {
+    pub fn new(rate: u32) -> Self {
         assert!(valid_rate(rate));
         let len = (rate as usize * 2).next_power_of_two();
         Self {
             rate,
-            live,
             data: (0..len).map(|_| AtomicU64::new(0)).collect(),
             end: AtomicU64::new(0),
-            epoch: Instant::now(),
-            start_us: AtomicU64::new(0),
-            stop: AtomicBool::new(false),
-            finished: AtomicBool::new(false),
-        }
-    }
-    pub fn begin(&self) {
-        self.start_us
-            .store(self.epoch.elapsed().as_micros() as u64 + 120000, Release);
-    }
-    pub fn elapsed(&self) -> f64 {
-        let a = self.start_us.load(Acquire);
-        if a == 0 {
-            -10.0
-        } else {
-            self.epoch.elapsed().as_secs_f64() - a as f64 * 1e-6
         }
     }
     pub fn head(&self) -> u64 {
@@ -112,29 +59,85 @@ impl Timeline {
     }
 }
 
+// The history that everybody plays now. Another source brings another one, and the
+// outputs change over without being opened again.
 #[derive(Default)]
+pub struct Line {
+    turn: AtomicU32,
+    now: Mutex<(u32, Option<Arc<Timeline>>)>,
+}
+impl Line {
+    fn lock(&self) -> MutexGuard<'_, (u32, Option<Arc<Timeline>>)> {
+        self.now.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+    // For the next source. The one before it can no longer put anything here.
+    pub fn claim(&self) -> u32 {
+        let mut now = self.lock();
+        *now = (now.0 + 1, None);
+        self.turn.fetch_add(1, Release);
+        now.0
+    }
+    pub fn set(&self, ticket: u32, line: Option<Arc<Timeline>>) {
+        let mut now = self.lock();
+        if now.0 == ticket {
+            now.1 = line;
+            self.turn.fetch_add(1, Release);
+        }
+    }
+    pub fn turn(&self) -> u32 {
+        self.turn.load(Acquire)
+    }
+    pub fn get(&self) -> Option<Arc<Timeline>> {
+        self.lock().1.clone()
+    }
+}
+
 pub struct Controls {
-    pub meter: Arc<crate::safety::Meter>,
-    pub volume: AtomicU32,
-    pub delay: AtomicU32,
-    pub muted: AtomicBool,
+    pub delay: AtomicU32,   // milliseconds the user has added
+    pub cushion: AtomicU32, // milliseconds kept in reserve
     pub drift: AtomicI32,
     pub error_us: AtomicI32,
     pub underruns: AtomicU32,
     pub resyncs: AtomicU32,
-    pub reset: AtomicBool,
-    pub signal: AtomicU32,
 }
 impl Controls {
-    pub fn new(vol: u32, ms: u32) -> Self {
-        let c = Self::default();
-        c.volume.store(vol.min(100), Relaxed);
-        c.delay.store(ms.min(MAX_DELAY), Relaxed);
-        c
+    pub fn new(delay: u32) -> Self {
+        Self {
+            delay: AtomicU32::new(delay.min(MAX_DELAY)),
+            cushion: AtomicU32::new(Cushion::START),
+            drift: AtomicI32::new(0),
+            error_us: AtomicI32::new(0),
+            underruns: AtomicU32::new(0),
+            resyncs: AtomicU32::new(0),
+        }
     }
 }
 
-// Windowed sinc with ratio-dependent low-pass cutoff. Computed off the audio thread.
+// Copies start with little in reserve, because every millisecond is delay after the
+// first device. One that runs dry gets more while it is still silent, so nobody hears a
+// second break. A single gap much later has another cause and changes nothing.
+#[derive(Default)]
+pub struct Cushion {
+    last: Option<(u32, u64)>, // gaps so far, and when the latest came
+}
+impl Cushion {
+    pub const START: u32 = 30;
+    pub const MAX: u32 = 150;
+    pub fn check(&mut self, knob: &Controls, now_ms: u64) {
+        let gaps = knob.underruns.load(Relaxed);
+        let (seen, since) = *self.last.get_or_insert((gaps, now_ms));
+        if gaps == seen {
+            return;
+        }
+        self.last = Some((gaps, now_ms));
+        if now_ms.saturating_sub(since) < 60_000 {
+            let ms = knob.cushion.load(Relaxed);
+            knob.cushion.store((ms + 20).min(Self::MAX), Relaxed);
+        }
+    }
+}
+
+// Windowed sinc with ratio-dependent low-pass cutoff. Computed before it is needed.
 struct Filter {
     taps: usize,
     weights: Vec<f32>,
@@ -187,8 +190,8 @@ pub struct Player {
     knob: Arc<Controls>,
     filter: Filter,
     rate: f64,
-    base_ms: u32,
     delay: u32,
+    cushion: u32,
     cursor: f64,
     locked: bool,
     gain: f32,
@@ -200,7 +203,7 @@ pub struct Player {
     last_change: f64,
 }
 impl Player {
-    pub fn new(src: Arc<Timeline>, out: u32, base_ms: u32, knob: Arc<Controls>) -> Self {
+    pub fn new(src: Arc<Timeline>, out: u32, knob: Arc<Controls>) -> Self {
         assert!(valid_rate(out));
         let filter = Filter::new(src.rate as f64 / out as f64);
         Self {
@@ -208,8 +211,8 @@ impl Player {
             knob,
             filter,
             rate: out as f64,
-            base_ms: base_ms.clamp(20, 200),
             delay: 0,
+            cushion: 0,
             cursor: 0.,
             locked: false,
             gain: 0.,
@@ -227,42 +230,33 @@ impl Player {
         let hz = self.src.rate as f64;
         let dt = n as f64 / self.rate;
         let add = self.knob.delay.load(Relaxed).min(MAX_DELAY);
-        let live = self.src.live;
-        let lag = if live {
-            (self.base_ms as f64 * 0.001).max(dt * 1.5 + 0.008)
-        } else {
-            0.
-        };
-        let goal = if live {
-            head as f64 - hz * lag
-        } else {
-            now * hz
-        } - hz * add as f64 * 0.001;
+        let cushion = self.knob.cushion.load(Relaxed).clamp(20, 200);
+        let lag = (cushion as f64 * 0.001).max(dt * 1.5 + 0.008);
+        let goal = head as f64 - hz * (lag + add as f64 * 0.001);
         if self.last_head != head {
             self.last_change = now;
             self.last_head = head;
         }
-        let idle = live && now - self.last_change > 0.05;
-        if live {
-            if let Some(old) = self.resume_at {
-                if goal < old as f64 || head == old {
-                    for i in 0..n {
-                        emit(i, [0.; 2]);
-                    }
-                    self.knob.signal.store(0, Relaxed);
-                    return;
+        let idle = now - self.last_change > 0.05;
+        if let Some(old) = self.resume_at {
+            if goal < old as f64 || head == old {
+                for i in 0..n {
+                    emit(i, [0.; 2]);
                 }
-                self.resume_at = None;
+                return;
             }
+            self.resume_at = None;
         }
         let error = (self.cursor - goal) / hz;
-        let reset = self.knob.reset.swap(false, Relaxed);
-        if !self.locked || reset || self.delay != add || (!idle && error.abs() > 0.065) {
+        let moved = self.delay != add || self.cushion != cushion;
+        // An uneven device swings by up to its reserve. Only more than that is a jump.
+        if !self.locked || moved || (!idle && error.abs() > lag.max(0.065)) {
             if self.locked {
                 self.knob.resyncs.fetch_add(1, Relaxed);
             }
             self.cursor = goal;
             self.delay = add;
+            self.cushion = cushion;
             self.gain = 0.;
             self.smooth = 0.;
             self.integral = 0.;
@@ -276,13 +270,7 @@ impl Player {
             self.slip = (self.integral - 0.38 * self.smooth).clamp(-0.002, 0.002);
         }
         let step = hz / self.rate * (1. + self.slip);
-        let volume = if self.knob.muted.load(Relaxed) {
-            0.
-        } else {
-            self.knob.volume.load(Relaxed).min(100) as f32 / 100.
-        };
         let ramp = (1. / (0.008 * self.rate)) as f32;
-        let mut peak = 0f32;
         let bound = head as f64 - self.filter.taps as f64 / 2.;
         let mut missed = false;
         for i in 0..n {
@@ -290,31 +278,25 @@ impl Player {
             if self.cursor >= bound && self.cursor >= 0. {
                 missed = true;
             } else if self.cursor >= 0. && !missed {
-                self.gain += (volume - self.gain).clamp(-ramp, ramp);
-                if self.gain > 0. {
-                    pair = self.filter.at(&self.src, self.cursor).map(|v| {
-                        if v.is_finite() {
-                            (v * self.gain).clamp(-1., 1.)
-                        } else {
-                            v
-                        }
-                    });
-                    peak = peak.max(pair[0].abs()).max(pair[1].abs());
-                }
+                self.gain = (self.gain + ramp).min(1.);
+                pair = self.filter.at(&self.src, self.cursor).map(|v| {
+                    if v.is_finite() {
+                        (v * self.gain).clamp(-1., 1.)
+                    } else {
+                        0.
+                    }
+                });
             }
             self.cursor += step;
             emit(i, pair);
         }
         if missed {
-            if !idle && head != 0 && !self.src.finished.load(Relaxed) {
+            if !idle && head != 0 {
                 self.knob.underruns.fetch_add(1, Relaxed);
             }
             self.locked = false;
-            if live {
-                self.resume_at = Some(head);
-            }
+            self.resume_at = Some(head);
         }
-        self.knob.signal.store((peak * 100.) as u32, Relaxed);
         self.knob
             .drift
             .store((self.slip * 1e6).round() as i32, Relaxed);
@@ -323,3 +305,118 @@ impl Player {
             .store((self.smooth * 1e6).round() as i32, Relaxed);
     }
 }
+
+// Level of the last 100 ms, for the window and the log.
+#[derive(Default)]
+pub struct Meter {
+    pub rms: AtomicU32, // bits of an f32
+    pub blocks: AtomicU64,
+}
+impl Meter {
+    pub fn level(&self) -> f32 {
+        f32::from_bits(self.rms.load(Relaxed))
+    }
+}
+pub struct Loudness {
+    meter: Arc<Meter>,
+    window: u32,
+    count: u32,
+    energy: f64,
+}
+impl Loudness {
+    pub fn new(rate: u32, meter: Arc<Meter>) -> Self {
+        Self {
+            meter,
+            window: rate / 10,
+            count: 0,
+            energy: 0.,
+        }
+    }
+    pub fn add(&mut self, x: f32) {
+        self.energy += f64::from(x) * f64::from(x);
+        self.count += 1;
+        if self.count >= self.window {
+            let rms = (self.energy / f64::from(self.count)).sqrt() as f32;
+            self.meter.rms.store(rms.to_bits(), Relaxed);
+            self.meter.blocks.fetch_add(1, Relaxed);
+            self.count = 0;
+            self.energy = 0.;
+        }
+    }
+}
+
+// Nobody gets a sudden start in the ear, and a stop does not click.
+pub struct Fade {
+    gain: f32,
+    rise: f32,
+    fall: f32,
+}
+impl Fade {
+    pub const STOP_MS: u64 = 25;
+    pub fn new(rate: u32) -> Self {
+        assert!(valid_rate(rate));
+        let hz = rate as f32;
+        Self {
+            gain: 0.,
+            rise: 1. / (0.6 * hz),
+            fall: 1. / (0.02 * hz),
+        }
+    }
+    pub fn next(&mut self, open: bool) -> f32 {
+        self.gain = if open {
+            (self.gain + self.rise).min(1.)
+        } else {
+            (self.gain - self.fall).max(0.)
+        };
+        self.gain
+    }
+}
+
+// How the thread of an output or of a capture is doing. Its owner can only stop it.
+#[derive(Default)]
+pub struct Health {
+    pub stop: AtomicBool,
+    pub open: AtomicBool,
+    pub fails: AtomicU32,   // attempts that failed since it was last open
+    pub code: AtomicI32,    // what Windows said the last time
+    pub detour: AtomicBool, // picks up all programs instead of one output
+    deaf: AtomicU32,        // checks in a row without the sound that Windows shows
+    pub rate: AtomicU32,
+    pub buffer_ms: AtomicU32,
+    pub meter: Arc<Meter>,
+}
+impl Health {
+    pub fn opened(&self, rate: u32, buffer_ms: u32) {
+        self.rate.store(rate, Relaxed);
+        self.buffer_ms.store(buffer_ms, Relaxed);
+        self.fails.store(0, Relaxed);
+        self.open.store(true, Release);
+    }
+    pub fn failed(&self, code: i32) {
+        self.open.store(false, Release);
+        self.meter.rms.store(0, Relaxed);
+        self.code.store(code, Relaxed);
+        self.fails.fetch_add(1, Relaxed);
+    }
+    // A capture asks this four times a second. Windows shows the level `shown` on the output
+    // that it listens to. True when it should try the other way of listening.
+    pub fn misses(&self, shown: f32) -> bool {
+        let old = self.deaf.load(Relaxed);
+        let new = if self.meter.level() > 0. {
+            0
+        } else if shown > 0.002 {
+            (old + 1).min(2 * DEAF)
+        } else if old < DEAF {
+            0
+        } else {
+            DEAF
+        };
+        self.deaf.store(new, Relaxed);
+        old < DEAF && new == DEAF
+    }
+    // Neither way brings any sound. The program that plays does not let others listen.
+    pub fn barred(&self) -> bool {
+        self.deaf.load(Relaxed) >= 2 * DEAF
+    }
+}
+const DEAF: u32 = 10;

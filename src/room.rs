@@ -1,4 +1,4 @@
-// Picture of the room in cinema mode, seen from behind the seat. This file only draws.
+// Picture of the room for films, seen from behind the seat. This file only draws.
 // Names, buttons and drop targets are real elements that hall.rs lays over the picture.
 use gpui_kit::*;
 use syncbeat::cinema::{Shape, Spot};
@@ -47,21 +47,16 @@ fn frame(spot: Spot, shape: Shape, w: f32, h: f32) -> (f32, f32, f32, f32) {
     let (x, y) = foot(spot);
     (x * w - bw * k / 2., y * h - bh * k, bw * k, bh * k)
 }
-// Area of one position: speaker, stand and two lines of text below. Left, top, width, height.
-pub fn area(spot: Spot, w: f32, h: f32) -> (f32, f32, f32, f32) {
+// Area of one position: speaker, stand and the name below. Left, top, width, height, and
+// where the name starts.
+pub fn area(spot: Spot, w: f32, h: f32) -> [f32; 5] {
     let (x, _) = foot(spot);
-    let wide = (0.27 * w).min(250.);
-    let (top, bottom) = match spot {
-        Spot::Center => (0.385 * h, label_top(spot, h) + 40.),
-        _ => (0.24 * h, label_top(spot, h) + 44.),
+    let (wide, top, name) = match spot {
+        Spot::Center => (0.38 * w, 0.385 * h, 0.575 * h),
+        _ => (0.30 * w, 0.24 * h, (FLOOR + 0.03) * h),
     };
-    (x * w - wide / 2., top, wide, bottom - top)
-}
-pub fn label_top(spot: Spot, h: f32) -> f32 {
-    match spot {
-        Spot::Center => 0.575 * h,
-        _ => FLOOR * h + 0.03 * h,
-    }
+    let wide = wide.min(280.);
+    [x * w - wide / 2., top, wide, name + 24. - top, name - top]
 }
 
 fn ink(hex: u32, alpha: f32) -> Hsla {

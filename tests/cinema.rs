@@ -1,6 +1,7 @@
 // Cinema mode without speakers: what goes to the sides, limits, positions, settings.
-use std::sync::{atomic::Ordering::Relaxed, Arc};
-use syncbeat::{cinema::*, prefs::Prefs, safety::Meter};
+mod pretend;
+use std::sync::Arc;
+use syncbeat::{cinema::*, engine::Meter, prefs::Prefs, share::devices};
 
 const RATE: u32 = 48000;
 struct Noise(u32);
@@ -172,14 +173,12 @@ fn stage_fades_limits_and_never_stops_by_itself() {
     let mut stage = Stage::new(RATE, meter.clone(), 0);
     assert!(stage.process([0.5, 0.], 0, true).abs() < 1e-3);
     let mut peak = 0f32;
-    // Well over the 45 minutes that end a headphone session, at one sample per ms.
     for i in 0..3 * 3600 * 1000usize {
         let x = if i % 2 == 0 { 0.95 } else { -0.95 };
         peak = peak.max(stage.process([x, 0.], 0, true).abs());
     }
     assert!((0.8..=CAP + 1e-6).contains(&peak), "{peak}");
-    assert!(meter.limited.load(Relaxed) > 0);
-    assert!(glow(meter.rms.load(Relaxed)) > 0.95);
+    assert!(glow(meter.level()) > 0.95);
     assert!(stage.process([f32::NAN, 0.], 0, true).is_finite());
     for _ in 0..RATE / 40 {
         stage.process([0.5, 0.5], 0, false);
@@ -202,46 +201,9 @@ fn changing_sides_while_playing_does_not_click() {
     }
     assert!((last + 0.5).abs() < 0.01);
 }
-#[test]
-fn buffer_grows_only_for_a_speaker_that_keeps_running_dry() {
-    let mut c = Cushion::default();
-    let first = c.ms;
-    // One gap for each pause of the film is normal.
-    for minute in 1..200u64 {
-        assert!(!c.grow(minute as u32, minute * 60_000));
-    }
-    assert_eq!(c.ms, first);
-    assert!(c.grow(210, 200 * 60_000));
-    assert_eq!(c.ms, first + 20);
-    for i in 0..20 {
-        c.grow(300 + i * 5, 200 * 60_000 + u64::from(i));
-    }
-    assert_eq!(c.ms, Cushion::MAX);
-}
-#[test]
-fn identify_sound_is_short_and_moderate() {
-    let mut peak = 0f32;
-    let mut last = 0f32;
-    for i in 0..(2.5 * RATE as f64) as usize {
-        let x = chime(i as f64 / f64::from(RATE));
-        assert!((x - last).abs() < 0.06);
-        peak = peak.max(x.abs());
-        last = x;
-    }
-    assert!((0.1..0.45).contains(&peak), "{peak}");
-    assert_eq!((chime(-0.1), chime(CHIME_SECS)), (0., 0.));
-}
 
-fn speaker<'a>(id: &'a str, name: &'a str) -> Found<'a> {
-    Found {
-        id,
-        name,
-        bluetooth: true,
-        main: false,
-    }
-}
 fn seats(left: &str, center: &str, right: &str) -> Seats {
-    let some = |x: &str| (!x.is_empty()).then(|| x.to_owned());
+    let some = |x: &str| (!x.is_empty()).then(|| format!("{{{x}}}"));
     Seats {
         left: some(left),
         center: some(center),
@@ -249,52 +211,40 @@ fn seats(left: &str, center: &str, right: &str) -> Seats {
     }
 }
 #[test]
-fn names_and_shapes() {
-    assert_eq!(short("Headphones (JBL Flip 5)"), "JBL Flip 5");
-    assert_eq!(short("Speakers (Realtek(R) Audio)"), "Realtek(R) Audio");
-    assert_eq!(short("JBL Go 4"), "JBL Go 4");
-    assert_eq!(short("(odd)"), "(odd)");
-    assert_eq!(short("Loa ()"), "Loa ()");
-    assert_eq!(short(""), "");
-    assert_eq!(shape("Headphones (JBL Flip 5)"), Shape::Tube);
-    assert_eq!(shape("Tai nghe (JBL GO4)"), Shape::Brick);
-    assert_eq!(shape("Speakers (Bose Flex 2 SoundLink)"), Shape::Slab);
+fn shapes() {
+    assert_eq!(shape("JBL Flip 5"), Shape::Tube);
+    assert_eq!(shape("JBL GO4"), Shape::Brick);
+    assert_eq!(shape("Bose Flex 2 SoundLink"), Shape::Slab);
     assert_eq!(shape("Google Home"), Shape::Crate);
 }
 #[test]
 fn first_arrangement_fits_the_speakers() {
-    let laptop = Found {
-        id: "pc",
-        name: "Speakers (Realtek(R) Audio)",
-        bluetooth: false,
-        main: true,
-    };
-    let all = [
-        laptop,
-        speaker("go", "Headphones (JBL Go 4)"),
-        speaker("flip", "Headphones (JBL Flip 5)"),
-        speaker("qc", "Headphones (Bose QuietComfort)"),
-        speaker(
-            "call",
-            "Headset (Bose Flex 2 SoundLink Hands-Free AG Audio)",
-        ),
-        speaker("flex", "Headphones (Bose Flex 2 SoundLink)"),
+    use pretend::*;
+    let mut all = vec![
+        laptop(),
+        speaker("go", "JBL Go 4"),
+        speaker("flip", "JBL Flip 5"),
     ];
-    let mut s = Seats::default();
-    s.fill(&all);
-    assert_eq!(s, seats("flip", "flex", "go"));
-
     // Two speakers: the output in use is the center.
+    let list = devices(&all);
     let mut s = Seats::default();
-    s.fill(&all[..3]);
-    assert_eq!(s, seats("flip", "pc", "go"));
+    s.fill(&list, Some("{flip}"));
+    assert_eq!(s, seats("go", "flip", ""));
+
+    // Headphones are never offered.
+    all.extend(bose());
+    all.push(speaker("flex", "Bose Flex 2 SoundLink"));
+    let list = devices(&all);
+    let mut s = Seats::default();
+    s.fill(&list, Some("{b0}"));
+    assert_eq!(s, seats("flip", "flex", "go"));
 
     // A placed speaker keeps its position while it is off, others are not moved.
     let mut s = seats("flip", "flex", "");
-    s.fill(&all[..2]);
+    s.fill(&devices(&all[..2]), Some("pc"));
     assert_eq!(s, seats("flip", "flex", "go"));
     let mut s = Seats::default();
-    s.fill(&[]);
+    s.fill(&[], None);
     assert_eq!(s, Seats::default());
 }
 #[test]
@@ -302,15 +252,15 @@ fn one_speaker_never_has_two_positions() {
     let mut s = seats("a", "b", "c");
     s.swap(Spot::Left, Spot::Right);
     assert_eq!(s, seats("c", "b", "a"));
-    s.put(Spot::Center, Some("a".into()));
+    s.put(Spot::Center, Some("{a}".into()));
     assert_eq!(s, seats("c", "a", "b"));
-    s.put(Spot::Center, Some("a".into()));
+    s.put(Spot::Center, Some("{a}".into()));
     assert_eq!(s, seats("c", "a", "b"));
-    s.put(Spot::Left, Some("new".into()));
+    s.put(Spot::Left, Some("{new}".into()));
     assert_eq!(s, seats("new", "a", "b"));
     s.put(Spot::Right, None);
     assert_eq!(s, seats("new", "a", ""));
-    s.put(Spot::Right, Some("new".into()));
+    s.put(Spot::Right, Some("{new}".into()));
     assert_eq!(s, seats("", "a", "new"));
     assert_eq!(
         Spot::ALL.map(Spot::lane),
@@ -319,29 +269,28 @@ fn one_speaker_never_has_two_positions() {
     );
 }
 #[test]
-fn settings_from_before_cinema_mode_still_load() {
-    let old = r#"{"devices":{"wasapi:x":{"volume":12,"local":30,"live":0}},"buffer":60}"#;
-    let p: Prefs = serde_json::from_str(old).unwrap();
-    assert_eq!(p.devices["wasapi:x"].local, 30);
-    assert!(p.cinema.seats.is_none() && p.cinema.speakers.is_empty());
-
-    let mut p = Prefs::default();
-    p.cinema.seats = Some(seats("a", "b", ""));
-    p.cinema.speakers.insert(
-        "a".into(),
-        Speaker {
-            name: "JBL Flip 5".into(),
-            volume: 70,
-            delay: 15,
-            confirmed: true,
-        },
-    );
-    let text = serde_json::to_string(&p).unwrap();
-    let back: Prefs = serde_json::from_str(&text).unwrap();
-    assert_eq!(back.cinema.seats, p.cinema.seats);
-    assert_eq!(back.cinema.speakers, p.cinema.speakers);
-    assert!(!Speaker::default().confirmed);
-    // An unknown device starts unconfirmed even if the file has only part of its fields.
-    let s: Speaker = serde_json::from_str(r#"{"volume":80}"#).unwrap();
-    assert!(!s.confirmed && s.volume == 80);
+fn settings_survive_and_damage_does_not_matter() {
+    let dir = std::env::temp_dir().join(format!("syncbeat-prefs-{}", std::process::id()));
+    let path = dir.join("settings.json");
+    assert_eq!(Prefs::load(&path), Prefs::default());
+    let mut p = Prefs {
+        seats: Some(seats("a", "b", "")),
+        ..Default::default()
+    };
+    p.shared.insert("{a}".into());
+    p.devices.entry("{a}".into()).or_default().delay = 9999;
+    p.save(&path).unwrap();
+    p.devices.get_mut("{a}").unwrap().delay = 600;
+    assert_eq!(Prefs::load(&path), p);
+    // Files of other versions, half a file, no file.
+    for text in [
+        r#"{"devices":{"wasapi:x":{"volume":12,"local":30,"live":0}},"buffer":60}"#,
+        r#"{"shared":["{a}"]"#,
+        "",
+    ] {
+        std::fs::write(&path, text).unwrap();
+        let p = Prefs::load(&path);
+        assert!(p.shared.is_empty() && p.seats.is_none());
+    }
+    std::fs::remove_dir_all(dir).unwrap();
 }

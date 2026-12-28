@@ -1,16 +1,12 @@
-// Cinema mode. Windows plays the film on the center speaker. SyncBeat listens to
-// that output and feeds one speaker on each side with only what belongs to the left
-// or to the right, so speech stays under the screen. No Windows calls in this file.
+// Film mode. Windows plays the film on the center speaker. SyncBeat listens to that
+// output and feeds one speaker on each side with only what belongs to the left or to
+// the right, so speech stays under the screen. No Windows calls in this file.
 use crate::{
-    engine::{valid_rate, Frame},
-    safety::Meter,
+    engine::{valid_rate, Fade, Frame, Loudness, Meter},
+    share::{has_word, Device, Kind},
 };
 use serde::{Deserialize, Serialize};
-use std::{
-    collections::BTreeMap,
-    f32::consts::TAU,
-    sync::{atomic::Ordering::Relaxed, Arc},
-};
+use std::{f32::consts::TAU, sync::Arc};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Spot {
@@ -38,14 +34,7 @@ pub enum Shape {
     Crate,
     Brick,
 }
-fn has_word(name: &str, words: &[&str]) -> bool {
-    name.to_lowercase()
-        .split(|c: char| !c.is_alphanumeric())
-        .map(|w| w.trim_end_matches(|c: char| c.is_ascii_digit()))
-        .any(|w| !w.is_empty() && words.contains(&w))
-}
 pub fn shape(name: &str) -> Shape {
-    let name = short(name);
     if has_word(name, &["flex", "soundlink", "soundbar", "bar", "beam"]) {
         Shape::Slab
     } else if has_word(
@@ -61,46 +50,8 @@ pub fn shape(name: &str) -> Shape {
         Shape::Crate
     }
 }
-// Windows calls a speaker "Headphones (JBL Flip 5)". The part in brackets is its own name.
-pub fn short(name: &str) -> &str {
-    match (name.find('('), name.rfind(')')) {
-        (Some(a), Some(b)) if a > 0 && a + 1 < b && b + 1 == name.trim_end().len() => {
-            name[a + 1..b].trim()
-        }
-        _ => name.trim(),
-    }
-}
-// Headphones, and the low quality output for calls that a speaker with a microphone can have
-// besides its real one. This only keeps them out of the first arrangement, the user can still
-// pick them.
-fn unfit(name: &str) -> bool {
-    let name = short(name).to_lowercase().replace('-', " ");
-    name.contains("hands free")
-        || has_word(
-            &name,
-            &[
-                "quietcomfort",
-                "qc",
-                "airpods",
-                "buds",
-                "earbuds",
-                "headphone",
-                "headphones",
-                "headset",
-                "earphones",
-                "wh",
-                "wf",
-            ],
-        )
-}
 
-pub struct Found<'a> {
-    pub id: &'a str,
-    pub name: &'a str,
-    pub bluetooth: bool,
-    pub main: bool, // the output that Windows plays to now
-}
-
+// Which device stands where, by its key.
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Seats {
@@ -124,8 +75,8 @@ impl Seats {
             Spot::Right => &mut self.right,
         }
     }
-    pub fn find(&self, id: &str) -> Option<Spot> {
-        Spot::ALL.into_iter().find(|s| self.at(*s) == Some(id))
+    pub fn find(&self, key: &str) -> Option<Spot> {
+        Spot::ALL.into_iter().find(|s| self.at(*s) == Some(key))
     }
     pub fn swap(&mut self, a: Spot, b: Spot) {
         if a == b {
@@ -136,20 +87,22 @@ impl Seats {
         *self.slot(a) = second;
     }
     // One speaker has one position. If it already has another, the two change places.
-    pub fn put(&mut self, spot: Spot, id: Option<String>) {
-        match id.as_deref().and_then(|x| self.find(x)) {
+    pub fn put(&mut self, spot: Spot, key: Option<String>) {
+        match key.as_deref().and_then(|x| self.find(x)) {
             Some(from) => self.swap(from, spot),
-            None => *self.slot(spot) = id,
+            None => *self.slot(spot) = key,
         }
     }
     // Fills empty positions only. A placed speaker keeps its position while it is off.
-    pub fn fill(&mut self, found: &[Found]) {
+    // Headphones stay out of this first arrangement, the user can still pick them.
+    pub fn fill(&mut self, found: &[Device], main: Option<&str>) {
         let speakers: Vec<_> = found
             .iter()
-            .filter(|f| f.bluetooth && !unfit(f.name))
+            .filter(|d| d.bluetooth && d.kind != Kind::Headphones)
             .collect();
+        let main = |d: &Device| Some(d.key.as_str()) == main;
         if self.center.is_none() {
-            let front = |f: &&Found| match shape(f.name) {
+            let front = |d: &&Device| match shape(&d.name) {
                 Shape::Slab => 0,
                 Shape::Crate => 1,
                 Shape::Tube => 2,
@@ -160,18 +113,20 @@ impl Seats {
                 speakers
                     .iter()
                     .copied()
-                    .filter(|f| self.find(f.id).is_none())
-                    .min_by_key(|f| (front(f), !f.main))
+                    .filter(|d| self.find(&d.key).is_none())
+                    .min_by_key(|d| (front(d), !main(d)))
             } else {
-                found.iter().find(|f| f.main && self.find(f.id).is_none())
+                found
+                    .iter()
+                    .find(|d| main(d) && self.find(&d.key).is_none())
             };
-            self.center = pick.map(|f| f.id.into());
+            self.center = pick.map(|d| d.key.clone());
         }
         let mut rest: Vec<_> = speakers
             .into_iter()
-            .filter(|f| self.find(f.id).is_none())
+            .filter(|d| self.find(&d.key).is_none())
             .collect();
-        rest.sort_by_key(|f| match shape(f.name) {
+        rest.sort_by_key(|d| match shape(&d.name) {
             Shape::Tube => 0,
             Shape::Crate => 1,
             Shape::Slab => 2,
@@ -180,36 +135,10 @@ impl Seats {
         let mut rest = rest.into_iter();
         for spot in [Spot::Left, Spot::Right] {
             if self.at(spot).is_none() {
-                *self.slot(spot) = rest.next().map(|f| f.id.into());
+                *self.slot(spot) = rest.next().map(|d| d.key.clone());
             }
         }
     }
-}
-
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
-#[serde(default)]
-pub struct Speaker {
-    pub name: String,
-    pub volume: u32,
-    pub delay: u32,
-    // The user said this is a loudspeaker. Without it nothing here plays on the device.
-    pub confirmed: bool,
-}
-impl Default for Speaker {
-    fn default() -> Self {
-        Self {
-            name: String::new(),
-            volume: 50,
-            delay: 0,
-            confirmed: false,
-        }
-    }
-}
-#[derive(Clone, Debug, Default, Serialize, Deserialize)]
-#[serde(default)]
-pub struct Saved {
-    pub seats: Option<Seats>,
-    pub speakers: BTreeMap<String, Speaker>,
 }
 
 const EDGES: [f32; 4] = [250., 800., 2500., 7000.];
@@ -382,42 +311,8 @@ impl Split {
     }
 }
 
-// Level of the last 100 ms, for the room picture and the log.
-struct Loudness {
-    meter: Arc<Meter>,
-    window: u32,
-    count: u32,
-    energy: f64,
-    peak: f32,
-}
-impl Loudness {
-    fn new(rate: u32, meter: Arc<Meter>) -> Self {
-        Self {
-            meter,
-            window: rate / 10,
-            count: 0,
-            energy: 0.,
-            peak: 0.,
-        }
-    }
-    fn add(&mut self, x: f32) {
-        self.energy += f64::from(x) * f64::from(x);
-        self.peak = self.peak.max(x.abs());
-        self.count += 1;
-        if self.count >= self.window {
-            let rms = (self.energy / f64::from(self.count)).sqrt() as f32;
-            self.meter.rms.store(rms.to_bits(), Relaxed);
-            self.meter.max_rms.fetch_max(rms.to_bits(), Relaxed);
-            self.meter.peak.store(self.peak.to_bits(), Relaxed);
-            self.meter.windows.fetch_add(1, Relaxed);
-            self.count = 0;
-            self.energy = 0.;
-        }
-    }
-}
 // 0 for silence up to 1 for loud sound, even steps in decibels.
-pub fn glow(rms_bits: u32) -> f32 {
-    let rms = f32::from_bits(rms_bits);
+pub fn glow(rms: f32) -> f32 {
     if rms > 0. {
         ((20. * rms.log10() + 54.) / 42.).clamp(0., 1.)
     } else {
@@ -429,38 +324,13 @@ pub fn glow(rms_bits: u32) -> f32 {
 // kept at half level until the last step, so nothing on the way can clip them.
 pub const ROOM: f32 = 2.;
 
-// What the capture callback does with each frame of the film.
-pub struct Ear {
-    split: Split,
-    center: Loudness,
-    sides: Loudness,
-}
-impl Ear {
-    pub fn new(rate: u32, center: Arc<Meter>, sides: Arc<Meter>) -> Self {
-        Self {
-            split: Split::new(rate),
-            center: Loudness::new(rate, center),
-            sides: Loudness::new(rate, sides),
-        }
-    }
-    pub fn hear(&mut self, frame: Frame) -> Frame {
-        let out = self.split.process(frame);
-        self.center.add(0.5 * (frame[0] + frame[1]));
-        self.sides.add(out[0].abs().max(out[1].abs()));
-        out.map(|x| x / ROOM)
-    }
-}
-
-// Last step before a speaker across the room. It has none of the headphone limits,
-// it only avoids sudden starts, sudden stops and digital clipping.
+// Last step before a side speaker: its own channel, no sudden start and no clipping.
 pub const CAP: f32 = 0.89;
 pub struct Stage {
     level: Loudness,
     lane: f32,
     turn: f32,
-    fade: f32,
-    rise: f32,
-    fall: f32,
+    fade: Fade,
     gain: f32,
     release: f32,
 }
@@ -472,86 +342,23 @@ impl Stage {
             level: Loudness::new(rate, meter),
             lane: lane.min(1) as f32,
             turn: 1. / (0.03 * hz),
-            fade: 0.,
-            rise: 1. / (0.4 * hz),
-            fall: 1. / (0.02 * hz),
+            fade: Fade::new(rate),
             gain: 1.,
             release: 1. - (-1. / (0.2 * hz)).exp(),
         }
     }
     pub fn process(&mut self, input: Frame, lane: u32, open: bool) -> f32 {
         self.lane += (lane.min(1) as f32 - self.lane).clamp(-self.turn, self.turn);
-        self.fade = if open {
-            (self.fade + self.rise).min(1.)
-        } else {
-            (self.fade - self.fall).max(0.)
-        };
-        let mut x = (input[0] + (input[1] - input[0]) * self.lane) * self.fade * ROOM;
+        let mut x = (input[0] + (input[1] - input[0]) * self.lane) * ROOM;
         if !x.is_finite() {
             x = 0.;
         }
         self.gain += (1. - self.gain) * self.release;
         if x.abs() * self.gain > CAP {
             self.gain = CAP / x.abs();
-            self.level.meter.limited.fetch_add(1, Relaxed);
         }
-        let out = x * self.gain;
+        let out = x * self.gain * self.fade.next(open);
         self.level.add(out);
         out
     }
-}
-
-// The side speakers start with little buffer, because every millisecond is delay after
-// the center. A speaker that keeps running dry gets more.
-pub struct Cushion {
-    pub ms: u32,
-    seen: u32,
-    since: u64,
-}
-impl Default for Cushion {
-    fn default() -> Self {
-        Self {
-            ms: 30,
-            seen: 0,
-            since: 0,
-        }
-    }
-}
-impl Cushion {
-    pub const MAX: u32 = 120;
-    // True when the buffer has just been raised and the output must be reopened.
-    pub fn grow(&mut self, underruns: u32, now_ms: u64) -> bool {
-        if underruns.saturating_sub(self.seen) >= 3 {
-            self.seen = underruns;
-            self.since = now_ms;
-            if self.ms < Self::MAX {
-                self.ms = (self.ms + 20).min(Self::MAX);
-                return true;
-            }
-        } else if now_ms.saturating_sub(self.since) >= 30_000 {
-            self.seen = underruns;
-            self.since = now_ms;
-        }
-        false
-    }
-}
-
-// Three soft bells to find a speaker and to compare levels by ear. Every speaker gets
-// the same sound.
-pub const CHIME_SECS: f64 = 1.8;
-pub fn chime(t: f64) -> f32 {
-    if !(0.0..CHIME_SECS).contains(&t) {
-        return 0.;
-    }
-    let mut y = 0.;
-    for (start, hz) in [(0., 523.25), (0.26, 659.26), (0.52, 783.99)] {
-        let t = t - start;
-        if t > 0. {
-            let turn = std::f64::consts::TAU * hz * t;
-            let attack = 1. - (-t / 0.004).exp();
-            y += attack
-                * ((-t / 0.32).exp() * turn.sin() + 0.3 * (-t / 0.12).exp() * (2. * turn).sin());
-        }
-    }
-    (0.16 * y * ((CHIME_SECS - t) / 0.2).min(1.)) as f32
 }

@@ -1,18 +1,21 @@
-use crate::windows::{self, Active, Endpoint, Event, Mode, Plan};
+// The window. It shows what the desk reports and passes on what the user does. There is one
+// large button, and everything that is not needed to press it stays closed.
+use crate::icon::{icon, Icon};
 use gpui_kit::{prelude::*, *};
 use std::{
+    cell::Cell,
+    rc::Rc,
     sync::{
-        atomic::Ordering::Relaxed,
-        mpsc::{self, Receiver, TryRecvError},
+        atomic::{AtomicU64, Ordering::Release},
         Arc,
     },
     time::{Duration, Instant},
 };
-use syncbeat::cinema::Spot;
-use syncbeat::panel::{self, Page};
 use syncbeat::{
-    engine::{Controls, MAX_DELAY},
-    prefs::Prefs,
+    cinema::Spot,
+    desk::{Cmd, Job, Row, State, View},
+    engine::MAX_DELAY,
+    words::{self, Push, Tone},
 };
 #[path = "hall.rs"]
 mod hall;
@@ -20,700 +23,189 @@ mod hall;
 const INK: u32 = 0x162840;
 const MUTED: u32 = 0x526982;
 const TEAL: u32 = 0x00786b;
-const TINT: u32 = 0xe0f6ef;
+const TINT: u32 = 0xeaf7f3;
 const LINE: u32 = 0xdce5eb;
 const WHITE: u32 = 0xffffff;
 const BG: u32 = 0xf3f6f9;
+const GREY: u32 = 0xe3eaef;
 const RED: u32 = 0xb5283d;
-pub fn run() {
-    gpui_kit::application().run(|cx| {
-        gpui_kit::init(cx);
-        cx.on_window_closed(|cx, _| {
-            if cx.windows().is_empty() {
-                cx.quit();
-            }
-        })
-        .detach();
-        let bounds = Bounds::centered(None, size(px(938.), px(742.)), cx);
-        let config = WindowOptions {
-            window_bounds: Some(WindowBounds::Windowed(bounds)),
-            window_min_size: Some(size(px(780.), px(570.))),
-            titlebar: Some(TitlebarOptions {
-                title: Some("SyncBeat".into()),
-                ..Default::default()
-            }),
-            ..Default::default()
-        };
-        gpui_kit::open_window(config, cx, |w, cx| {
-            cx.new(|cx: &mut Context<Desk>| {
-                let mut a = Desk::default();
-                a.prefs = Prefs::load();
-                let focus = cx.focus_handle();
-                w.focus(&focus, cx);
-                a.focus = Some(focus);
-                Desk::bind_stop(w, cx);
-                cx.observe_window_activation(w, |a, w, cx| {
-                    a.foreground = w.is_window_active() && w.is_visible();
-                    a.look(true);
-                    a.arm(cx);
-                    cx.notify()
-                })
-                .detach();
-                cx.observe_window_visibility(w, |a, _, w, cx| {
-                    a.foreground = w.is_window_active() && w.is_visible();
-                    cx.notify()
-                })
-                .detach();
-                a.foreground = true;
-                a.scan();
-                a.arm(cx);
-                a
-            })
-        })
-        .detach_and_log_err(cx);
-        cx.activate(true);
-    });
+const RING: u32 = 0x418be7;
+const COLUMN: f32 = 720.; // the content does not grow wider than this
+
+#[derive(Clone, Debug, PartialEq)]
+enum Knob {
+    Volume(String),
+    Delay(String),
 }
-struct Row {
-    dev: Endpoint,
-    pick: bool,
-    c: Arc<Controls>,
-    status: String,
-    lost: bool,
+// A slider under the mouse, or one that has just been moved. Until the desk confirms the new
+// value the window shows this one, so the slider never jumps back.
+struct Grip {
+    knob: Knob,
+    value: u32,
+    down: bool,
+    since: Instant,
 }
-type Scan = Result<(Vec<Endpoint>, Vec<Endpoint>), String>;
-// The output Windows plays to, and all outputs. None when Windows did not answer.
-type Glance = Option<(Option<String>, Vec<String>)>;
-#[derive(Default)]
-struct Desk {
-    focus: Option<FocusHandle>,
-    foreground: bool,
-    usage: crate::usage::Usage,
-    last_clock: u64,
-    armed: bool,
-    choosing: bool,
-    list: Vec<Row>,
-    mics: Vec<Endpoint>,
-    source: usize,
-    mic: usize,
-    page: Page,
-    file: Option<Arc<syncbeat::media::Selection>>,
-    session: Option<Active>,
-    scan: Option<Receiver<Scan>>,
-    prefs: Prefs,
-    dirty: Option<Instant>,
-    note: String,
-    error: String,
-    measured: Vec<(String, u32)>,
-    details: bool,
-    save_error: bool,
-    approved: bool,
-    removed: bool,
-    hall: hall::Stand,
-    peek: Option<Receiver<Glance>>,
+pub struct Panel {
+    send: Box<dyn Fn(Cmd)>,
+    halt: Arc<AtomicU64>,
+    focus: FocusHandle,
+    view: View,
+    page: Job,
+    open: Option<Instant>, // volume and timing are shown since then
+    nudged: bool,          // the large button was pressed before it could work
+    grip: Option<Grip>,
+    spot: Option<Spot>, // film page: position whose list of speakers is open
 }
-impl Desk {
-    fn bind_stop(window: &Window, cx: &mut Context<Self>) {
-        // A focused button can disappear after launch or stop. Escape belongs to
-        // this window even when there is no longer a focused element in the tree.
-        let id = window.window_handle();
-        let this = cx.weak_entity();
-        cx.intercept_keystrokes(move |event, w, cx| {
-            if w.window_handle() == id && event.keystroke.key == "escape" {
-                let _ = this.update(cx, |a, cx| {
-                    if a.session.is_some() {
-                        a.act(Op::Stop, false, cx);
-                        cx.stop_propagation();
-                    } else if a.hall.open.is_some() {
-                        a.act(Op::Close, false, cx);
+impl Panel {
+    pub fn new(
+        send: impl Fn(Cmd) + 'static,
+        halt: Arc<AtomicU64>,
+        w: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> Self {
+        let focus = cx.focus_handle();
+        w.focus(&focus, cx);
+        // Escape belongs to this window, even when the button that had the focus is gone.
+        let (id, this) = (w.window_handle(), cx.weak_entity());
+        cx.intercept_keystrokes(move |e, w, cx| {
+            if w.window_handle() == id && e.keystroke.key == "escape" {
+                let _ = this.update(cx, |p, cx| {
+                    if p.leave(cx) {
                         cx.stop_propagation();
                     }
                 });
             }
         })
         .detach();
-    }
-    fn scan(&mut self) {
-        let (tx, rx) = mpsc::channel();
-        self.scan = Some(rx);
-        self.list.clear();
-        self.mics.clear();
-        self.measured.clear();
-        self.source = 0;
-        self.mic = 0;
-        self.approved = false;
-        self.removed = false;
-        self.note = "Đang tìm thiết bị…".into();
-        self.error.clear();
-        thread_scan(tx);
-    }
-    // Same as scan, but the page keeps showing the old list until the new one is there.
-    fn rescan(&mut self) {
-        let (tx, rx) = mpsc::channel();
-        self.scan = Some(rx);
-        thread_scan(tx);
-    }
-    fn live(&self) -> bool {
-        self.page == Page::System
-    }
-    fn pickable(&self, i: usize) -> bool {
-        !self.live() || i != self.source
-    }
-    fn count(&self) -> usize {
-        self.list
-            .iter()
-            .enumerate()
-            .filter(|(i, r)| r.pick && self.pickable(*i))
-            .count()
-    }
-    fn dirty(&mut self) {
-        self.dirty = Some(Instant::now());
-    }
-    fn persist(&mut self) {
-        if self.dirty.take().is_some() {
-            self.save_error = self.prefs.save().is_err();
+        Self {
+            send: Box::new(send),
+            halt,
+            focus,
+            view: View::default(),
+            page: Job::Share,
+            open: None,
+            nudged: false,
+            grip: None,
+            spot: None,
         }
     }
-    fn load_levels(&mut self) {
-        let live = self.live();
-        for r in &mut self.list {
-            let cfg = self
-                .prefs
-                .devices
-                .get(&r.dev.id)
-                .copied()
-                .unwrap_or_default();
-            r.c.volume
-                .store(cfg.volume.min(syncbeat::safety::START), Relaxed);
-            r.c.delay
-                .store(if live { cfg.live } else { cfg.local }, Relaxed);
-        }
-    }
-    fn arm(&mut self, cx: &mut Context<Self>) {
-        if self.armed {
-            return;
-        }
-        let cinema = self.page == Page::Cinema && self.foreground;
-        let Some(ms) = panel::interval(
-            self.scan.is_some() || self.peek.is_some(),
-            self.session.is_some(),
-            self.foreground,
-            self.details,
-            self.dirty.is_some(),
-        )
-        .map(|ms| if cinema { ms.min(panel::METER_MS) } else { ms })
-        .or(cinema.then_some(panel::LOOK_MS)) else {
-            return;
-        };
-        self.armed = true;
-        let timer = cx.background_executor().timer(Duration::from_millis(ms));
-        cx.spawn(async move |this, cx| {
-            timer.await;
-            let _ = this.update(cx, |a, cx| {
-                a.armed = false;
-                let scanning = a.scan.is_some();
-                let active = a.session.is_some();
-                let problem = a.save_error;
-                a.tick();
-                let changed = a.looked();
-                a.look(false);
-                let clock = a
-                    .session
-                    .as_ref()
-                    .map_or(0, |s| s.since.elapsed().as_secs());
-                if active && a.details && a.foreground {
-                    a.usage.update();
-                }
-                if active && a.session.is_none() {
-                    a.usage = Default::default();
-                }
-                let meters = active && a.foreground && a.page == Page::Cinema;
-                if meters
-                    || changed
-                    || (active
-                        && (a.session.is_none()
-                            || a.foreground && (a.details || clock != a.last_clock || clock == 0)))
-                    || (scanning && a.scan.is_none())
-                    || a.save_error != problem
-                {
-                    a.last_clock = clock;
-                    cx.notify();
-                }
-                a.arm(cx);
-            });
-        })
-        .detach();
-    }
-    fn tick(&mut self) {
-        if self
-            .dirty
-            .is_some_and(|t| t.elapsed() >= Duration::from_millis(450))
-        {
-            self.persist();
-        }
-        if let Some(result) = self.scan.as_ref().map(|r| r.try_recv()) {
-            match result {
-                Ok(Ok((outputs, mics))) => {
-                    self.scan = None;
-                    self.note.clear();
-                    self.source = 0;
-                    self.mic = 0;
-                    self.mics = mics;
-                    self.approved = false;
-                    self.removed = false;
-                    self.list = outputs
-                        .into_iter()
-                        .map(|dev| Row {
-                            dev,
-                            pick: false,
-                            c: Arc::default(),
-                            status: String::new(),
-                            lost: false,
-                        })
-                        .collect();
-                    self.load_levels();
-                    self.take_seats();
-                    self.measured.clear();
-                }
-                Ok(Err(e)) => {
-                    self.note.clear();
-                    self.error = e;
-                    self.scan = None;
-                }
-                Err(TryRecvError::Disconnected) => {
-                    self.note.clear();
-                    self.error = "Không đọc được thiết bị.".into();
-                    self.scan = None;
-                }
-                _ => (),
+    pub fn show(&mut self, view: View, cx: &mut Context<Self>) {
+        self.view = view;
+        if let Some(g) = self.grip.take_if(|g| !g.down) {
+            let late = g.since.elapsed() > Duration::from_secs(1);
+            if !late && self.real(&g.knob).is_some_and(|v| v != g.value) {
+                self.grip = Some(g);
             }
         }
-        while let Some(msg) = self.session.as_ref().map(|s| s.events.try_recv()) {
-            match msg {
-                Ok(Event::LogFailed) => self.save_error = true,
-                Ok(Event::Note(text)) => self.note = text,
-                Ok(Event::Error(text)) => self.error = text,
-                Ok(Event::Status(key, text)) => {
-                    if let Some(row) = self.list.iter_mut().find(|r| r.dev.id == key) {
-                        row.status = text;
-                    }
-                }
-                Ok(Event::Lost(key, lost)) => {
-                    if let Some(row) = self.list.iter_mut().find(|r| r.dev.id == key) {
-                        row.lost = lost;
-                    }
-                }
-                Ok(Event::Measured(pairs)) => self.measured = pairs,
-                Ok(Event::Done) | Err(TryRecvError::Disconnected) => {
-                    self.session = None;
-                    self.approved = false;
-                    self.removed = false;
-                    for r in &mut self.list {
-                        r.lost = false;
-                    }
-                    for r in &self.list {
-                        r.c.volume.fetch_min(syncbeat::safety::START, Relaxed);
-                    }
-                    self.note = if self.page == Page::Cinema {
-                        self.hall_ended().into()
-                    } else if self.measured.is_empty() {
-                        "SyncBeat đã dừng".into()
-                    } else {
-                        "Đã đo xong · Xem mức bù trước khi lưu".into()
-                    };
-                }
-                Err(TryRecvError::Empty) => break,
-            }
-        }
-    }
-    fn start(&mut self) {
-        if self.page == Page::Cinema {
-            return self.start_hall();
-        }
-        if !self.ready() {
-            return;
-        }
-        let mode = match self.page {
-            Page::System => {
-                let Some(row) = self.list.get(self.source) else {
-                    return;
-                };
-                let Some(app) = row.dev.app.clone() else {
-                    return;
-                };
-                if !self.approved {
-                    return;
-                }
-                Mode::System(row.dev.id.clone(), app)
-            }
-            Page::File => Mode::File(self.file.clone().unwrap()),
-            Page::Test => Mode::Test,
-            Page::Measure => Mode::Measure(self.mics[self.mic].id.clone()),
-            Page::Cinema => return,
-        };
-        let live = self.live();
-        let mut targets = Vec::new();
-        for (i, r) in self.list.iter_mut().enumerate() {
-            r.status.clear();
-            if !r.pick || (live && i == self.source) {
-                continue;
-            }
-            let c = Controls::new(
-                r.c.volume.load(Relaxed).min(syncbeat::safety::START),
-                r.c.delay.load(Relaxed),
-            );
-            c.muted.store(r.c.muted.load(Relaxed), Relaxed);
-            r.c = Arc::new(c);
-            targets.push((r.dev.id.clone(), r.c.clone()));
-        }
-        self.error.clear();
-        self.measured.clear();
-        self.approved = false;
-        self.removed = false;
-        self.note = "Đang mở thiết bị…".into();
-        self.session = Some(windows::launch(Plan {
-            mode,
-            targets,
-            buffer: self.prefs.buffer,
-        }));
-    }
-}
-fn thread_scan(tx: mpsc::Sender<Scan>) {
-    std::thread::spawn(move || {
-        let Ok(_com) = crate::endpoint::Apartment::enter() else {
-            let _ = tx.send(Err("Không mở được âm thanh Windows.".into()));
-            return;
-        };
-        let _ =
-            tx.send(windows::scan(false).map(|out| (out, windows::scan(true).unwrap_or_default())));
-    });
-}
-impl Drop for Desk {
-    fn drop(&mut self) {
-        self.session.take();
-        self.persist();
-    }
-}
-#[derive(Clone, Copy, Debug)]
-enum Op {
-    Tab(Page),
-    Refresh,
-    Bluetooth,
-    Journal,
-    File,
-    Remove,
-    Source(i32),
-    Mic(i32),
-    Buffer(i32),
-    Pick(usize),
-    Confirm,
-    Mute(usize),
-    Vol(usize, i32),
-    Lag(usize, i32),
-    Details,
-    Relock,
-    Apply(bool),
-    Start,
-    Stop,
-    // Cinema page, see hall.rs
-    Open(Spot),
-    Close,
-    Seat(Spot, Option<usize>),
-    Swap(Spot, Spot),
-    Speakers,
-    Chime(Spot),
-    Gain(Spot, i32),
-    Late(Spot, i32),
-    Sound,
-}
-impl Desk {
-    fn busy(&self) -> bool {
-        self.choosing || self.scan.is_some() || self.session.is_some()
-    }
-    fn ready(&self) -> bool {
-        if self.page == Page::Cinema {
-            return self.hall_ready();
-        }
-        if self.busy() {
-            return false;
-        }
-        let source = match self.page {
-            Page::System => self
-                .list
-                .get(self.source)
-                .is_some_and(|r| r.dev.app.is_some()),
-            Page::File => self.file.is_some(),
-            Page::Measure => self.mic < self.mics.len(),
-            Page::Test => true,
-            Page::Cinema => false,
-        };
-        self.page.ready(
-            self.count(),
-            source,
-            if self.live() {
-                self.approved
-            } else {
-                self.removed
-            },
-            self.list
-                .iter()
-                .filter(|r| r.pick)
-                .all(|r| !r.c.muted.load(Relaxed) && r.c.volume.load(Relaxed) > 0),
-        )
-    }
-    fn choose(&mut self, cx: &mut Context<Self>) {
-        self.choosing = true;
-        let task = cx.background_executor().spawn(async move {
-            let p = rfd::FileDialog::new()
-                .add_filter("Nhạc", &["mp3", "flac", "wav", "ogg", "m4a", "aac"])
-                .pick_file()?;
-            Some(syncbeat::media::Selection::open(&p))
-        });
-        cx.spawn(async move |this, cx| {
-            let result = task.await;
-            let _ = this.update(cx, |a, cx| {
-                a.choosing = false;
-                if let Some(file) = result {
-                    a.note.clear();
-                    a.error.clear();
-                    match file {
-                        Ok(f) => a.file = Some(Arc::new(f)),
-                        Err(e) => {
-                            a.file = None;
-                            a.error = e;
-                        }
-                    }
-                }
-                cx.notify();
-            });
-        })
-        .detach();
-    }
-    fn clear_auth(&mut self) {
-        self.removed = false;
-        self.approved = false;
-        self.measured.clear();
-        self.error.clear();
-        self.note.clear();
-    }
-    fn apply(&mut self, live: bool) {
-        if self.measured.is_empty() {
-            return;
-        }
-        if live {
-            let Some((key, _)) = self.measured.iter().min_by_key(|(_, d)| *d) else {
-                return;
-            };
-            let Some(index) = self.list.iter().position(|r| r.dev.id == *key) else {
-                return;
-            };
-            self.source = index;
-            self.list[index].pick = false;
-        }
-        let mut extra = 0;
-        for (id, ms) in self.measured.drain(..) {
-            if live {
-                if self.list[self.source].dev.id == id {
-                    continue;
-                }
-                let (delay, remain) = syncbeat::probe::mirror_delay(
-                    ms,
-                    self.prefs.buffer + syncbeat::ingress::DELAY_MS,
-                );
-                extra = extra.max(remain);
-                self.prefs.devices.entry(id).or_default().live = delay;
-            } else {
-                self.prefs.devices.entry(id).or_default().local = ms;
-            }
-        }
-        self.clear_auth();
-        self.page = if live { Page::System } else { Page::Test };
-        self.note = if live {
-            format!("Đã lưu. Chọn cùng nguồn trên Windows. Độ trễ còn lại ước tính {extra} ms.")
-        } else {
-            "Đã lưu mức bù. Tháo tai nghe trước khi thử.".into()
-        };
-        self.load_levels();
-        self.dirty();
-    }
-    fn act(&mut self, op: Op, shift: bool, cx: &mut Context<Self>) {
-        use Op::*;
-        // A test sound never blocks the cinema page. Any other choice ends it first.
-        if self.ringing() && !matches!(op, Stop | Chime(_) | Gain(..) | Details | Journal) {
-            self.session = None;
-            self.note = self.hall_ended().into();
-        }
-        let busy = self.busy() && !self.ringing();
-        let live = self.live();
-        let playing = self.session.is_some();
-        if busy
-            && !matches!(
-                op,
-                Stop | Vol(..) | Mute(_) | Lag(..) | Details | Relock | Journal
-            )
-            && !matches!(op, Gain(..) | Late(..) | Swap(..))
-        {
-            return;
-        }
-        match op {
-            Stop => {
-                if let Some(s) = &self.session {
-                    s.stop.store(true, Relaxed);
-                    self.note = "Đang dừng…".into();
-                }
-            }
-            Start => self.start(),
-            Tab(p) => {
-                if p != self.page {
-                    self.clear_auth();
-                    self.page = p;
-                    if self.live() {
-                        if let Some(r) = self.list.get_mut(self.source) {
-                            r.pick = false;
-                        }
-                    }
-                    self.load_levels();
-                    for r in &mut self.list {
-                        r.status.clear();
-                    }
-                    if p == Page::Cinema {
-                        self.take_seats();
-                        self.look(true);
-                    }
-                }
-            }
-            Refresh if self.page == Page::Cinema => {
-                self.error.clear();
-                self.rescan();
-            }
-            Refresh => self.scan(),
-            Bluetooth => {
-                if std::process::Command::new("explorer.exe")
-                    .arg("ms-settings:bluetooth")
-                    .spawn()
-                    .is_err()
-                {
-                    self.error = "Không mở được cài đặt Bluetooth.".into();
-                }
-            }
-            Journal => {
-                if let Some(p) =
-                    crate::logbook::folder().filter(|p| p.join("sessions.csv").exists())
-                {
-                    if std::process::Command::new("explorer.exe")
-                        .arg(p)
-                        .spawn()
-                        .is_err()
-                    {
-                        self.error = "Không mở được nhật ký.".into();
-                    }
-                } else {
-                    self.error = "Nhật ký có sau phiên đầu tiên.".into();
-                }
-            }
-            Details => {
-                self.details = !self.details;
-                self.usage = Default::default();
-                if self.details && playing {
-                    self.usage.update();
-                }
-            }
-            File => self.choose(cx),
-            Remove => {
-                self.file = None;
-                self.clear_auth();
-            }
-            Confirm => {
-                if live {
-                    self.approved = !self.approved;
-                } else {
-                    self.removed = !self.removed;
-                }
-            }
-            Source(n) => {
-                if !self.list.is_empty() {
-                    self.clear_auth();
-                    self.source = cycle(self.source, n, self.list.len());
-                    self.list[self.source].pick = false;
-                }
-            }
-            Mic(n) => {
-                if !self.mics.is_empty() {
-                    self.clear_auth();
-                    self.mic = cycle(self.mic, n, self.mics.len());
-                }
-            }
-            Buffer(n) => {
-                self.prefs.buffer = panel::buffer_step(self.prefs.buffer, n);
-                self.dirty();
-            }
-            Pick(i) => {
-                if self.pickable(i) && i < self.list.len() {
-                    self.clear_auth();
-                    let r = &mut self.list[i];
-                    r.pick = !r.pick;
-                    r.status.clear();
-                }
-            }
-            Vol(i, _) | Lag(i, _) | Mute(i) => {
-                let Some(r) = self.list.get(i).filter(|r| r.pick) else {
-                    return;
-                };
-                let c = &r.c;
-                match op {
-                    Mute(_) => {
-                        c.muted.fetch_xor(true, Relaxed);
-                    }
-                    Vol(_, n) => {
-                        let v = panel::volume_step(
-                            c.volume.load(Relaxed),
-                            if shift { n * 5 } else { n },
-                            self.page,
-                            playing,
-                        );
-                        c.volume.store(v, Relaxed);
-                        self.prefs
-                            .devices
-                            .entry(r.dev.id.clone())
-                            .or_default()
-                            .volume = v.min(syncbeat::safety::START);
-                        self.dirty();
-                    }
-                    Lag(_, n) if self.page != Page::Measure => {
-                        let v = panel::delay_step(c.delay.load(Relaxed), n, shift);
-                        c.delay.store(v, Relaxed);
-                        let lev = self.prefs.devices.entry(r.dev.id.clone()).or_default();
-                        if live {
-                            lev.live = v;
-                        } else {
-                            lev.local = v;
-                        }
-                        self.dirty();
-                    }
-                    _ => (),
-                }
-            }
-            Relock => {
-                for r in self.list.iter().filter(|r| r.pick) {
-                    r.c.reset.store(true, Relaxed);
-                }
-            }
-            Apply(for_live) => self.apply(for_live),
-            Open(_) | Close | Seat(..) | Swap(..) | Speakers | Chime(_) | Gain(..) | Late(..)
-            | Sound => self.act_hall(op, shift),
-        }
-        self.arm(cx);
         cx.notify();
     }
+    pub fn watch(&self, visible: bool) {
+        (self.send)(Cmd::Watch(visible));
+    }
+
+    fn members(&self) -> Vec<&Row> {
+        words::members(&self.view, self.page)
+    }
+    fn real(&self, knob: &Knob) -> Option<u32> {
+        let (Knob::Volume(key) | Knob::Delay(key)) = knob;
+        let row = *self.members().iter().find(|r| r.key == *key)?;
+        match knob {
+            Knob::Volume(_) => row.volume,
+            Knob::Delay(_) => row.delay,
+        }
+    }
+    fn stop(&mut self) {
+        // Silence first, the desk may be waiting for Windows.
+        self.halt.fetch_max(self.view.number, Release);
+        (self.send)(Cmd::Stop);
+    }
+    fn press(&mut self, cx: &mut Context<Self>) {
+        self.spot = None;
+        match words::push(&self.view, self.page).0 {
+            Push::Connect => cx.open_url("ms-settings:bluetooth"),
+            Push::Stop => self.stop(),
+            Push::Start if words::can(&self.view, self.page) => {
+                (self.send)(Cmd::Start(self.page));
+            }
+            Push::Start => self.nudged = true,
+        }
+        cx.notify();
+    }
+    fn toggle(&mut self, key: &str, cx: &mut Context<Self>) {
+        self.nudged = false;
+        (self.send)(Cmd::Toggle(key.to_owned()));
+        cx.notify();
+    }
+    fn turn_page(&mut self, page: Job, cx: &mut Context<Self>) {
+        self.page = page;
+        self.nudged = false;
+        self.spot = None;
+        self.grip = None;
+        cx.notify();
+    }
+    // Escape. False when there was nothing to leave.
+    fn leave(&mut self, cx: &mut Context<Self>) -> bool {
+        cx.notify();
+        if self.spot.take().is_some() {
+            return true;
+        }
+        let runs = self.view.job != Job::None;
+        if runs {
+            self.stop();
+        }
+        runs
+    }
+
+    fn shown(&self, knob: &Knob, real: u32) -> u32 {
+        let held = self.grip.as_ref().filter(|g| g.knob == *knob);
+        held.map_or(real, |g| g.value)
+    }
+    fn turn(&mut self, knob: &Knob, value: u32, down: bool, cx: &mut Context<Self>) {
+        let old = self.grip.replace(Grip {
+            knob: knob.clone(),
+            value,
+            down,
+            since: Instant::now(),
+        });
+        if old.is_some_and(|g| g.knob == *knob && g.value == value) {
+            return;
+        }
+        (self.send)(match knob.clone() {
+            Knob::Volume(key) => Cmd::Volume(key, value),
+            Knob::Delay(key) => Cmd::Delay(self.page, key, value),
+        });
+        cx.notify();
+    }
+    fn seize(&mut self, knob: &Knob, value: u32, cx: &mut Context<Self>) {
+        // A double click on the switch above must not end on a slider.
+        let new = |t: Instant| t.elapsed() < Duration::from_millis(400);
+        if !self.open.is_some_and(new) {
+            self.turn(knob, value, true, cx);
+        }
+    }
+    fn drag(
+        &mut self,
+        knob: &Knob,
+        button: Option<MouseButton>,
+        value: u32,
+        cx: &mut Context<Self>,
+    ) {
+        let Some(g) = self.grip.as_mut().filter(|g| g.down && g.knob == *knob) else {
+            return;
+        };
+        if button == Some(MouseButton::Left) {
+            self.turn(knob, value, true, cx);
+        } else {
+            g.down = false;
+        }
+    }
 }
-fn cycle(old: usize, step: i32, n: usize) -> usize {
-    (old as i64 + step as i64).rem_euclid(n as i64) as usize
-}
+
 fn row() -> Div {
     div().flex().items_center().gap(px(8.))
 }
 fn col() -> Div {
-    div().flex().flex_col().gap(px(6.))
+    div().flex().flex_col()
 }
 fn label(s: impl Into<SharedString>, size: f32, color: u32) -> Div {
     div()
@@ -722,552 +214,459 @@ fn label(s: impl Into<SharedString>, size: f32, color: u32) -> Div {
         .text_color(rgb(color))
         .child(s.into())
 }
-fn title(s: impl Into<SharedString>) -> Div {
-    label(s, 15., INK).font_weight(FontWeight::SEMIBOLD)
+fn bold(s: impl Into<SharedString>, size: f32, color: u32) -> Div {
+    label(s, size, color).font_weight(FontWeight::SEMIBOLD)
 }
-fn small(s: impl Into<SharedString>) -> Div {
-    label(s, 13., MUTED)
-}
-fn scroller() -> Stateful<Div> {
+fn heading(title: &'static str, text: &'static str) -> Div {
     col()
-        .id("output-list")
-        .overflow_y_scroll()
-        .min_h_0()
-        .flex_1()
-        .p(px(22.))
-        .gap(px(12.))
-}
-fn card() -> Div {
-    col()
-        .bg(rgb(WHITE))
-        .border_1()
-        .border_color(rgb(LINE))
-        .rounded(px(12.))
-        .p(px(14.))
-        .gap(px(10.))
-}
-#[derive(PartialEq, Clone, Copy)]
-enum StyleBtn {
-    Plain,
-    On,
-    Primary,
-    Stop,
-    Dark,
-}
-fn button(
-    cx: &Context<Desk>,
-    text: impl Into<SharedString>,
-    op: Op,
-    style: StyleBtn,
-    enabled: bool,
-) -> Stateful<Div> {
-    let (bg, fg, hover) = if !enabled {
-        (0xeaf0f3, 0x748496, 0xeaf0f3)
-    } else {
-        match style {
-            StyleBtn::Plain => (0xeef3f7, INK, 0xdfe9f2),
-            StyleBtn::On => (TINT, TEAL, 0xc8efe1),
-            StyleBtn::Primary => (TEAL, WHITE, 0x006459),
-            StyleBtn::Stop => (RED, WHITE, 0x992235),
-            StyleBtn::Dark => (0x263e55, WHITE, 0x344e67),
-        }
-    };
-    let big = matches!(style, StyleBtn::Primary | StyleBtn::Stop);
-    let b = row()
-        .id(format!("{op:?}"))
-        .debug_selector(|| format!("{op:?}"))
-        .justify_center()
         .flex_shrink_0()
-        .rounded(px(8.))
-        .px(px(if big { 19. } else { 10. }))
-        .h(px(if big { 42. } else { 32. }))
-        .bg(rgb(bg))
+        .gap(px(2.))
+        .child(bold(title, 20., INK))
+        .child(label(text, 14., MUTED))
+}
+// Everything that can be pressed: reachable with Tab, with a name for screen readers.
+fn press(id: impl Into<SharedString>, name: impl Into<SharedString>, role: Role) -> Stateful<Div> {
+    let id = id.into();
+    let selector = id.to_string();
+    row()
+        .id(id)
+        .debug_selector(|| selector)
+        .role(role)
+        .aria_label(name)
+        .flex_shrink_0()
+        .cursor_pointer()
         .border_1()
-        .border_color(rgb(bg))
-        .text_color(rgb(fg))
-        .text_size(px(if big { 15. } else { 13. }))
-        .font_weight(FontWeight::SEMIBOLD)
-        .child(text.into());
-    if enabled {
-        b.cursor_pointer()
-            .focusable()
-            .tab_stop(true)
-            .focus_visible(|s| s.border_color(rgb(0x418be7)))
-            .hover(move |s| s.bg(rgb(hover)))
-            .on_click(
-                cx.listener(move |a, e: &ClickEvent, _, cx| a.act(op, e.modifiers().shift, cx)),
-            )
-    } else {
-        b
-    }
+        .border_color(rgba(0))
+        .focusable()
+        .tab_stop(true)
+        .focus_visible(|s| s.border_color(rgb(RING)))
 }
-fn control(cx: &Context<Desk>, s: impl Into<SharedString>, op: Op, enabled: bool) -> Stateful<Div> {
-    button(cx, s, op, StyleBtn::Plain, enabled)
-}
-fn toggle(
-    cx: &Context<Desk>,
-    s: impl Into<SharedString>,
-    op: Op,
-    on: bool,
-    enabled: bool,
-) -> Stateful<Div> {
-    button(
-        cx,
-        s,
-        op,
-        if on { StyleBtn::On } else { StyleBtn::Plain },
-        enabled,
+// Moves with the sound that goes to a device.
+fn bars(level: f32) -> impl IntoElement {
+    canvas(
+        |_, _, _| (),
+        move |b, _, w, _| {
+            for (i, share) in [0.55, 1., 0.75, 0.4].into_iter().enumerate() {
+                let h = 4. + 16. * (level * share).clamp(0., 1.);
+                let at = b.origin + point(px(6. * i as f32), b.size.height - px(h));
+                let bar = Bounds::new(at, size(px(4.), px(h)));
+                w.paint_quad(fill(bar, rgb(TEAL)).corner_radii(px(2.)));
+            }
+        },
     )
+    .w(px(22.))
+    .h(px(20.))
+    .flex_shrink_0()
 }
-fn mark() -> Div {
-    let mut logo = row()
-        .gap(px(3.))
-        .justify_center()
-        .size(px(36.))
-        .bg(rgb(TEAL))
-        .rounded(px(10.));
-    for h in [9., 18., 25., 15., 8.] {
-        logo = logo.child(div().w(px(3.)).h(px(h)).rounded_full().bg(rgb(WHITE)));
-    }
-    logo
-}
-impl Desk {
-    fn source_panel(&self, cx: &Context<Self>) -> Div {
-        use Op::*;
-        let idle = !self.busy();
-        let mut panel = card().flex_shrink_0();
-        match self.page {
-            Page::File => {
-                let pick = self.file.as_ref();
-                let name = pick
-                    .and_then(|p| p.path().file_name())
-                    .map(|s| s.to_string_lossy().into_owned())
-                    .unwrap_or_else(|| {
-                        if self.choosing {
-                            "Đang chọn tệp…".into()
-                        } else {
-                            "Chọn nhạc trên máy".into()
+
+const THUMB: f32 = 8.;
+impl Panel {
+    fn slider(&self, knob: Knob, real: u32, name: String, cx: &Context<Self>) -> Stateful<Div> {
+        let (max, step, small, large, unit) = match knob {
+            Knob::Volume(_) => (100, 1, 2, 10, "%"),
+            Knob::Delay(_) => (MAX_DELAY, 5, 5, 50, " ms"),
+        };
+        let value = self.shown(&knob, real);
+        let at = move |b: Bounds<Pixels>, x: Pixels| {
+            let room = f32::from(b.size.width) - 2. * THUMB;
+            let share = (f32::from(x - b.left()) - THUMB) / room.max(1.);
+            (share.clamp(0., 1.) * max as f32 / step as f32).round() as u32 * step
+        };
+        let place = Rc::new(Cell::new(Bounds::default()));
+        let track = {
+            let (place, knob, this) = (place.clone(), knob.clone(), cx.weak_entity());
+            let share = value as f32 / max as f32;
+            canvas(
+                |_, _, _| (),
+                move |b, _, w, _| {
+                    place.set(b);
+                    let x = b.left() + px(THUMB) + (b.size.width - px(2. * THUMB)) * share;
+                    let y = b.top() + b.size.height / 2.;
+                    let bar = |from: Pixels, to: Pixels| {
+                        Bounds::from_corners(point(from, y - px(2.)), point(to, y + px(2.)))
+                    };
+                    let whole = bar(b.left(), b.right());
+                    w.paint_quad(fill(whole, rgb(0xd3dee5)).corner_radii(px(2.)));
+                    w.paint_quad(fill(bar(b.left(), x), rgb(TEAL)).corner_radii(px(2.)));
+                    w.paint_quad(quad(
+                        Bounds::centered_at(point(x, y), size(px(2. * THUMB), px(2. * THUMB))),
+                        px(THUMB),
+                        rgb(WHITE),
+                        px(3.),
+                        rgb(TEAL),
+                        BorderStyle::Solid,
+                    ));
+                    // The mouse may leave the slider while it holds it.
+                    let (k, t) = (knob.clone(), this.clone());
+                    w.on_mouse_event(move |e: &MouseMoveEvent, phase, _, cx| {
+                        if phase.bubble() {
+                            let value = at(b, e.position.x);
+                            let _ = t.update(cx, |p, cx| p.drag(&k, e.pressed_button, value, cx));
                         }
                     });
-                let desc = pick
-                    .map(|p| p.path().display().to_string())
-                    .unwrap_or_else(|| "MP3, WAV, FLAC, Ogg Vorbis, AAC và M4A".into());
-                let mut line = row().child(
-                    col()
-                        .flex_1()
-                        .min_w_0()
-                        .gap(px(2.))
-                        .child(title(name).truncate())
-                        .child(small(desc).truncate()),
-                );
-                if pick.is_some() {
-                    line = line.child(control(cx, "Bỏ tệp", Remove, idle));
-                }
-                panel = panel.child(line.child(toggle(
-                    cx,
-                    if pick.is_some() {
-                        "Đổi tệp"
-                    } else {
-                        "Mở tệp…"
-                    },
-                    File,
-                    true,
-                    idle,
-                )));
-            }
-            Page::System => {
-                let src = self.list.get(self.source);
-                let nav = idle && self.list.len() > 1;
-                let line = row()
-                    .child(small("Nguồn"))
-                    .child(control(cx, "‹", Source(-1), nav))
-                    .child(
-                        title(
-                            src.map_or("Chưa có nguồn", |r| r.dev.name.as_str())
-                                .to_owned(),
-                        )
-                        .min_w_0()
-                        .flex_1()
-                        .truncate(),
-                    )
-                    .child(control(cx, "›", Source(1), nav))
-                    .child(small("Đệm"))
-                    .child(control(cx, "−", Buffer(-1), idle && self.prefs.buffer > 30))
-                    .child(title(format!("{} ms", self.prefs.buffer)))
-                    .child(control(cx, "+", Buffer(1), idle && self.prefs.buffer < 200));
-                panel = panel.child(line);
-                if let Some(app) = src.and_then(|r| r.dev.app.as_ref()) {
-                    let text = if !idle {
-                        "Nguồn đang chọn"
-                    } else if self.approved {
-                        "✓ Đã cho phép"
-                    } else {
-                        "Cho phép chia sẻ"
-                    };
-                    panel = panel.child(
-                        row()
-                            .child(toggle(cx, text, Confirm, self.approved, idle))
-                            .child(
-                                small(format!(
-                                    "{}  ·  PID {}  ·  gồm tiến trình con",
-                                    app.name, app.pid
-                                ))
-                                .min_w_0()
-                                .flex_1()
-                                .truncate(),
-                            ),
-                    );
-                } else {
-                    panel = panel.child(small(
-                        "Phát nhạc từ một ứng dụng trên nguồn này rồi bấm Làm mới.",
-                    ));
-                }
-                panel = panel.child(label(
-                    "Dừng SyncBeat chỉ dừng bản sao. Windows vẫn phát âm thanh gốc.",
-                    13.,
-                    RED,
-                ));
-            }
-            Page::Measure | Page::Test => {
-                if self.page == Page::Measure {
-                    let nav = idle && self.mics.len() > 1;
-                    panel = panel.child(
-                        row()
-                            .child(small("Mic đo"))
-                            .child(control(cx, "‹", Mic(-1), nav))
-                            .child(
-                                title(
-                                    self.mics
-                                        .get(self.mic)
-                                        .map_or("Không tìm thấy mic", |m| &m.name)
-                                        .to_string(),
-                                )
-                                .flex_1()
-                                .min_w_0()
-                                .truncate(),
-                            )
-                            .child(control(cx, "›", Mic(1), nav)),
-                    );
-                    panel=panel.child(small("Chọn ít nhất hai đầu ra. Đặt tai nghe cách đều mic. Chỉ đo độ trễ trong RAM."));
-                } else {
-                    panel = panel.child(title("Thử nhịp trong 10 giây")).child(small(
-                        "Mỗi giây phát một tiếng ngắn. Tăng bù trễ cho tai nghe phát sớm.",
-                    ));
-                }
-                if idle {
-                    panel = panel.child(row().child(toggle(
-                        cx,
-                        if self.removed {
-                            "✓ Đã tháo tai nghe và giảm âm lượng"
-                        } else {
-                            "Xác nhận đã tháo tai nghe và giảm âm lượng"
-                        },
-                        Confirm,
-                        self.removed,
-                        true,
-                    )));
-                } else {
-                    panel = panel.child(label(
-                        "Giữ tai nghe ngoài tai trong suốt quá trình thử.",
-                        13.,
-                        RED,
-                    ));
-                }
-            }
-            Page::Cinema => (), // has its own page, see hall.rs
-        }
-        panel
-    }
-    fn output(&self, i: usize, r: &Row, cx: &Context<Self>) -> Div {
-        use Op::*;
-        let c = &r.c;
-        let picked = r.pick;
-        let mute = c.muted.load(Relaxed);
-        let playing = self.session.is_some();
-        let mut root = card()
-            .flex_shrink_0()
-            .when(picked, |e| e.border_color(rgb(0x8bcebc)));
-        let choice = if picked {
-            "✓ Đã chọn"
-        } else {
-            "+ Chọn"
-        };
-        let name = row()
-            .child(toggle(cx, choice, Pick(i), picked, !self.busy()))
-            .child(title(r.dev.name.clone()).min_w_0().flex_1().truncate())
-            .child(small(r.dev.format.clone()).flex_shrink_0());
-        root = root.child(name);
-        if !picked {
-            return root;
-        }
-        let vol = c.volume.load(Relaxed);
-        let lag = c.delay.load(Relaxed);
-        let mut line = row()
-            .flex_wrap()
-            .child(small("Âm lượng"))
-            .child(control(cx, "−", Vol(i, -1), vol > 0))
-            .child(title(format!("{vol}%")).w(px(46.)).text_center())
-            .child(control(
-                cx,
-                "+",
-                Vol(i, 1),
-                vol < self.page.max_volume(playing),
-            ))
-            .child(toggle(
-                cx,
-                if mute {
-                    "Mở tiếng"
-                } else {
-                    "Tắt tiếng"
+                    w.on_mouse_event(move |_: &MouseUpEvent, phase, _, cx| {
+                        if phase.capture() {
+                            let _ = this.update(cx, |p, cx| p.drag(&knob, None, 0, cx));
+                        }
+                    });
                 },
-                Mute(i),
-                mute,
-                true,
-            ));
-        if self.page != Page::Measure {
-            line = line
-                .child(div().flex_1())
-                .child(small("Bù trễ"))
-                .child(control(cx, "−", Lag(i, -1), lag > 0))
-                .child(title(format!("{lag} ms")).w(px(65.)).text_center())
-                .child(control(cx, "+", Lag(i, 1), lag < MAX_DELAY));
-        } else if let Some((_, ms)) = self.measured.iter().find(|(id, _)| *id == r.dev.id) {
-            line = line.child(label(format!("Đề xuất +{ms} ms"), 14., TEAL));
-        }
-        root = root.child(line);
-        if playing && self.details {
-            root = root.child(small(c.meter.text())).child(small(format!(
-                "Bù tốc độ {} ppm   ·   Lệch đệm {:.2} ms   ·   Hụt {}   ·   Căn lại {}",
-                c.drift.load(Relaxed),
-                c.error_us.load(Relaxed) as f32 / 1000.,
-                c.underruns.load(Relaxed),
-                c.resyncs.load(Relaxed)
-            )));
-        } else if self.details {
-            root = root.child(small(r.dev.id.clone()).truncate());
-        }
-        root
-    }
-    // Pages with a list of outputs, everything except cinema.
-    fn outputs(&self, cx: &Context<Self>) -> Stateful<Div> {
-        use Op::*;
-        let idle = !self.busy();
-        let mut body = scroller().child(self.source_panel(cx));
-        if self.details && self.session.is_some() && !self.usage.text.is_empty() {
-            body = body.child(
-                label(format!("SyncBeat   ·   {}", self.usage.text), 13., TEAL).flex_shrink_0(),
-            );
-        }
-        if !self.measured.is_empty() && idle {
-            body = body.child(
-                row()
-                    .flex_shrink_0()
-                    .child(title("Áp dụng mức bù"))
-                    .child(toggle(cx, "Tệp và thử nhịp", Apply(false), true, true))
-                    .child(control(cx, "Windows", Apply(true), true)),
-            );
-        }
-        body = body.child(
-            row()
-                .flex_shrink_0()
-                .child(title(format!("Đầu ra đã chọn  ·  {}", self.count())))
-                .child(div().flex_1())
-                .child(toggle(
-                    cx,
-                    if self.details {
-                        "Ẩn chi tiết"
-                    } else {
-                        "Thông số đồng bộ"
-                    },
-                    Details,
-                    self.details,
-                    true,
-                )),
-        );
-        if self.list.len() <= usize::from(self.live()) {
-            body = body.child(
-                card()
-                    .flex_shrink_0()
-                    .child(title(if self.scan.is_some() {
-                        "Đang tìm thiết bị…"
-                    } else {
-                        "Chưa có đầu ra khả dụng"
-                    }))
-                    .child(small(
-                        "Kết nối tai nghe qua Bluetooth Windows, sau đó chọn Làm mới.",
-                    )),
-            );
-        }
-        for (i, r) in self
-            .list
-            .iter()
-            .enumerate()
-            .filter(|(i, _)| self.pickable(*i))
-        {
-            body = body.child(self.output(i, r, cx));
-        }
-        body.child(small("Khởi đầu ≤ 15%   ·   Shift và nút − / + để chỉnh 5% hoặc 20 ms   ·   Phiên nhạc tối đa 45 phút").flex_shrink_0())
-    }
-    fn footer(&self, cx: &Context<Self>) -> Div {
-        let active = self.session.as_ref();
-        let (text, color) = if !self.error.is_empty() {
-            (self.error.clone(), RED)
-        } else if self.save_error {
-            ("Không ghi được cấu hình hoặc nhật ký.".into(), RED)
-        } else if !self.note.is_empty() {
-            (self.note.clone(), INK)
-        } else if self.page == Page::Cinema {
-            let (text, color) = self.hall_hint();
-            (text.into(), color)
-        } else if self.count() == 0 {
-            ("Chọn ít nhất một đầu ra.".into(), MUTED)
-        } else if self.page == Page::File && self.file.is_none() {
-            ("Chọn tệp nhạc để bắt đầu.".into(), MUTED)
-        } else if !self.ready() {
-            ("Kiểm tra nguồn và xác nhận trước khi phát.".into(), MUTED)
-        } else {
-            ("Sẵn sàng phát".into(), TEAL)
+            )
+            .size_full()
         };
-        let mut line = row().gap(px(14.)).child(
+        let (kind, key) = match &knob {
+            Knob::Volume(key) => ("Âm lượng", format!("volume-{key}")),
+            Knob::Delay(key) => ("Bù trễ", format!("delay-{key}")),
+        };
+        let (k, down) = (knob.clone(), knob);
+        press(key, format!("{kind} {name}"), Role::Slider)
+            .aria_numeric_value(value.into())
+            .aria_min_numeric_value(0.)
+            .aria_max_numeric_value(max.into())
+            .aria_value(format!("{value}{unit}"))
+            .h(px(32.))
+            .flex_1()
+            .min_w_0()
+            .rounded(px(8.))
+            .child(track)
+            .on_mouse_down(
+                MouseButton::Left,
+                cx.listener(move |p, e: &MouseDownEvent, _, cx| {
+                    p.seize(&down, at(place.get(), e.position.x), cx);
+                }),
+            )
+            .on_key_down(cx.listener(move |p, e: &KeyDownEvent, _, cx| {
+                let now = p.shown(&k, real);
+                let value = match e.keystroke.key.as_str() {
+                    "left" | "down" => now.saturating_sub(small),
+                    "right" | "up" => now + small,
+                    "pagedown" => now.saturating_sub(large),
+                    "pageup" => now + large,
+                    "home" => 0,
+                    "end" => max,
+                    _ => return,
+                };
+                p.turn(&k, value.min(max), false, cx);
+                cx.stop_propagation();
+            }))
+    }
+
+    fn tabs(&self, cx: &Context<Self>) -> Div {
+        let mut bar = row().gap(px(4.)).p(px(4.)).rounded(px(12.)).bg(rgb(GREY));
+        for (page, name) in [(Job::Share, "Chia sẻ"), (Job::Film, "Rạp")] {
+            let here = self.page == page;
+            let runs = self.view.job == page;
+            let color = if here { INK } else { MUTED };
+            let mut tab = press(format!("tab-{page:?}"), name, Role::Tab)
+                .aria_selected(here)
+                .justify_center()
+                .min_w(px(116.))
+                .h(px(34.))
+                .rounded(px(9.))
+                .when(here, |s| s.bg(rgb(WHITE)))
+                .when(!here, |s| s.hover(|s| s.bg(rgb(0xedf2f5))))
+                .child(bold(name, 14., color))
+                .on_click(cx.listener(move |p, _, _, cx| p.turn_page(page, cx)));
+            if runs {
+                tab = tab.child(div().size(px(7.)).rounded_full().bg(rgb(TEAL)));
+            }
+            bar = bar.child(tab);
+        }
+        bar
+    }
+    fn card(&self, r: &Row, cx: &Context<Self>) -> Stateful<Div> {
+        let (text, lit) = words::place(r, &self.view);
+        let key = r.key.clone();
+        let on = r.ticked;
+        let check = row()
+            .size(px(24.))
+            .flex_shrink_0()
+            .justify_center()
+            .rounded_full()
+            .border_2()
+            .border_color(rgb(if on { TEAL } else { 0xb4c3ce }))
+            .when(on, |s| s.bg(rgb(TEAL)).child(icon(Icon::Check, 14., WHITE)));
+        press(
+            format!("device-{}", r.key),
+            format!("{}, {text}", r.name),
+            Role::CheckBox,
+        )
+        .aria_toggled(if on { Toggled::True } else { Toggled::False })
+        .w_full()
+        .min_h(px(64.))
+        .px(px(16.))
+        .py(px(8.))
+        .gap(px(14.))
+        .rounded(px(14.))
+        .bg(rgb(if on { TINT } else { WHITE }))
+        .border_color(rgb(if on { 0x8bcebc } else { LINE }))
+        .hover(|s| s.border_color(rgb(if on { TEAL } else { 0xa9bcc8 })))
+        .focus_visible(|s| s.border_color(rgb(RING)))
+        .child(check)
+        .child(icon(r.kind.into(), 26., if on { TEAL } else { MUTED }))
+        .child(
             col()
-                .gap(px(3.))
                 .flex_1()
                 .min_w_0()
-                .child(label(text, 14., color).font_weight(FontWeight::SEMIBOLD))
-                .child(small(if self.page == Page::Cinema {
-                    "Phim đi thẳng từ Windows tới loa giữa   ·   Không ghi lại âm thanh   ·   Chưa đo mức âm tại tai"
-                } else {
-                    "Giới hạn Windows 40%   ·   Đỉnh số ≤ −24 dBFS   ·   Chưa đo mức âm tại tai"
-                })),
-        );
-        if let Some(s) = active {
-            let t = s.since.elapsed().as_secs();
-            line = line.child(title(format!("{:02}:{:02}", t / 60, t % 60)));
-            if !matches!(self.page, Page::Measure | Page::Cinema) {
-                line = line.child(control(cx, "Căn lại", Op::Relock, true));
-            }
-            line = line.child(button(
-                cx,
-                "Dừng  ·  Esc",
-                Op::Stop,
-                StyleBtn::Stop,
-                !s.stop.load(Relaxed),
-            ));
-        } else {
-            let label = match self.page {
-                Page::File => "Phát nhạc",
-                Page::System => "Chia sẻ",
-                Page::Test => "Thử nhịp",
-                Page::Measure => "Bắt đầu đo",
-                Page::Cinema => "Bật Rạp",
-            };
-            line = line.child(button(
-                cx,
-                label,
-                Op::Start,
-                StyleBtn::Primary,
-                self.ready(),
-            ));
+                .child(bold(r.name.clone(), 15., INK).truncate())
+                .child(label(text, 13., if lit { TEAL } else { MUTED }).truncate()),
+        )
+        .when(r.level > 0.01 && !r.muted, |s| s.child(bars(r.level)))
+        .on_click(cx.listener(move |p, _, _, cx| p.toggle(&key, cx)))
+    }
+    fn devices(&self, cx: &Context<Self>) -> Stateful<Div> {
+        let rows = &self.view.rows;
+        let mut list = col()
+            .w_full()
+            .max_w(px(COLUMN))
+            .mx_auto()
+            .px(px(24.))
+            .pt(px(8.))
+            .pb(px(16.))
+            .gap(px(8.))
+            .child(
+                heading(
+                    "Chọn tai nghe hoặc loa",
+                    "Nhạc trên máy sẽ phát ra mọi thiết bị bạn chọn.",
+                )
+                .pb(px(6.)),
+            );
+        for r in rows {
+            list = list.child(self.card(r, cx));
         }
-        line.flex_shrink_0()
+        if rows.len() >= 2 {
+            let name = "Kết nối thêm thiết bị Bluetooth";
+            list = list.child(
+                row().child(
+                    press("connect", name, Role::Link)
+                        .h(px(34.))
+                        .px(px(8.))
+                        .rounded(px(8.))
+                        .hover(|s| s.bg(rgb(GREY)))
+                        .child(icon(Icon::Plus, 14., TEAL))
+                        .child(bold(name, 13.5, TEAL))
+                        .on_click(|_, _, cx| cx.open_url("ms-settings:bluetooth")),
+                ),
+            );
+        } else if self.view.ready {
+            let text = "Tai nghe và loa sẽ tự hiện ở đây khi kết nối với máy.";
+            list = list.child(label(text, 14., MUTED).pt(px(4.)));
+        }
+        div()
+            .id("devices")
+            .flex_1()
+            .min_h_0()
+            .overflow_y_scroll()
+            .child(list)
+    }
+
+    // One line for each device that plays: how loud, and how much later.
+    fn mixer(&self, tall: f32, cx: &Context<Self>) -> Stateful<Div> {
+        let value =
+            |s: String, wide: f32| label(s, 13., INK).w(px(wide)).flex_shrink_0().text_right();
+        let title = |s: &'static str| {
+            let text = label(s, 12.5, MUTED).pl(px(4.));
+            div().flex_1().min_w_0().child(text)
+        };
+        let members = self.members();
+        let mut table = col()
+            .id("mixer")
+            .max_h(px(tall))
+            .overflow_y_scroll()
+            .flex_shrink_0()
+            .gap(px(2.));
+        if members.is_empty() {
+            return table.child(label("Chọn thiết bị trước.", 13., MUTED));
+        }
+        table = table.child(
+            row()
+                .gap(px(10.))
+                .child(div().w(px(118.)).flex_shrink_0())
+                .child(title("Âm lượng"))
+                .child(div().w(px(38.)).flex_shrink_0())
+                .child(title("Bù trễ"))
+                .child(div().w(px(50.)).flex_shrink_0()),
+        );
+        for r in members {
+            let place = Spot::ALL
+                .into_iter()
+                .zip(&self.view.spots)
+                .find(|(_, x)| x.as_ref().is_some_and(|x| x.key == r.key))
+                .filter(|_| self.page == Job::Film);
+            let name = place.map_or(r.name.as_str(), |(s, _)| hall::side(s));
+            let mut line = row().h(px(34.)).flex_shrink_0().gap(px(10.)).child(
+                bold(name.to_owned(), 13., INK)
+                    .w(px(118.))
+                    .flex_shrink_0()
+                    .truncate(),
+            );
+            let Some(volume) = r.volume.filter(|_| r.state != State::Away) else {
+                table = table.child(line.child(label("Chưa kết nối", 13., MUTED)));
+                continue;
+            };
+            let knob = Knob::Volume(r.key.clone());
+            let shown = self.shown(&knob, volume);
+            line = line
+                .child(self.slider(knob, volume, r.name.clone(), cx))
+                .child(value(format!("{shown}%"), 38.));
+            if let Some(delay) = r.delay {
+                let knob = Knob::Delay(r.key.clone());
+                let shown = self.shown(&knob, delay);
+                line = line
+                    .child(self.slider(knob, delay, r.name.clone(), cx))
+                    .child(value(format!("{shown} ms"), 50.));
+            } else {
+                // May run on into the empty column behind it.
+                let note = label("luôn phát trước", 13., MUTED).pl(px(4.));
+                line = line
+                    .child(div().flex_1().min_w_0().whitespace_nowrap().child(note))
+                    .child(div().w(px(50.)).flex_shrink_0());
+            }
+            table = table.child(line);
+            if let Some(text) = words::timing(r) {
+                table = table.child(
+                    label(text, 12., MUTED)
+                        .debug_selector(|| "timing".into())
+                        .flex_shrink_0()
+                        .pl(px(128.))
+                        .pb(px(4.)),
+                );
+            }
+        }
+        let hint = "Nghe như bị vọng? Tăng bù trễ của thiết bị phát sớm hơn.";
+        table.child(
+            row()
+                .flex_shrink_0()
+                .pt(px(4.))
+                .child(label(hint, 12., MUTED).flex_1().min_w_0())
+                .child(label(format!("SyncBeat {}", syncbeat::VERSION), 12., MUTED)),
+        )
+    }
+    fn footer(&self, height: f32, cx: &Context<Self>) -> Div {
+        let page = self.page;
+        let (text, mut tone) = words::say(&self.view, page);
+        let (push, name) = words::push(&self.view, page);
+        let ready = push != Push::Start || words::can(&self.view, page);
+        if self.nudged && !ready {
+            tone = Tone::Bad;
+        }
+        let color = match tone {
+            Tone::Plain => MUTED,
+            Tone::Good => TEAL,
+            Tone::Bad => RED,
+        };
+        let (bg, fg, hover) = match push {
+            Push::Stop => (0xfae7ea, RED, 0xf5d7dc),
+            _ if ready => (TEAL, WHITE, 0x006459),
+            _ => (0xdde6ec, MUTED, 0xd3dee5),
+        };
+        let mut status = row().min_h(px(34.)).child(
+            bold(text, 14., color)
+                .debug_selector(|| "status".into())
+                .flex_1()
+                .min_w_0(),
+        );
+        let silent: Vec<String> = words::silent(&self.view, page);
+        if !silent.is_empty() {
+            status = status.child(
+                press("unmute", "Bật tiếng", Role::Button)
+                    .h(px(34.))
+                    .px(px(14.))
+                    .rounded(px(9.))
+                    .bg(rgb(GREY))
+                    .hover(|s| s.bg(rgb(0xd3dee5)))
+                    .focus_visible(|s| s.border_color(rgb(RING)))
+                    .child(bold("Bật tiếng", 13.5, INK))
+                    .on_click(cx.listener(move |p, _, _, _| {
+                        for key in &silent {
+                            (p.send)(Cmd::Unmute(key.clone()));
+                        }
+                    })),
+            );
+        }
+        let open = self.open.is_some();
+        let more = "Âm lượng và đồng bộ";
+        let mut inner = col()
+            .w_full()
+            .max_w(px(COLUMN))
+            .mx_auto()
+            .px(px(24.))
+            .pt(px(8.))
+            .pb(px(20.))
+            .gap(px(8.))
+            .child(
+                row().child(
+                    press("more", more, Role::Button)
+                        .aria_expanded(open)
+                        .h(px(32.))
+                        .ml(px(-8.))
+                        .px(px(8.))
+                        .rounded(px(8.))
+                        .hover(|s| s.bg(rgb(BG)))
+                        .child(bold(more, 13.5, INK))
+                        .child(icon(if open { Icon::Up } else { Icon::Down }, 14., MUTED))
+                        .on_click(cx.listener(|p, _, _, cx| {
+                            p.open = p.open.is_none().then(Instant::now);
+                            cx.notify();
+                        })),
+                ),
+            );
+        if open {
+            // Leaves the heading of the page visible in a small window.
+            inner = inner.child(self.mixer((height - 290.).clamp(110., 240.), cx));
+        }
+        inner = inner.child(status).child(
+            press("main", name, Role::Button)
+                .w_full()
+                .h(px(50.))
+                .justify_center()
+                .rounded(px(13.))
+                .bg(rgb(bg))
+                .hover(move |s| s.bg(rgb(hover)))
+                .focus_visible(|s| s.border_color(rgb(RING)))
+                .child(bold(name, 16., fg))
+                .on_click(cx.listener(|p, _, _, cx| p.press(cx))),
+        );
+        div()
+            .flex_shrink_0()
             .bg(rgb(WHITE))
             .border_t_1()
             .border_color(rgb(LINE))
-            .px(px(22.))
-            .py(px(16.))
+            .child(inner)
     }
 }
-impl Render for Desk {
+impl Render for Panel {
     fn render(&mut self, w: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        use Op::*;
-        let idle = !self.busy();
-        let head = row()
-            .flex_shrink_0()
-            .bg(rgb(INK))
-            .px(px(22.))
-            .py(px(14.))
-            .child(mark())
-            .child(label("SyncBeat", 22., WHITE).font_weight(FontWeight::BOLD))
-            .child(label("0.6.0", 12., 0xa5c1d4))
-            .child(div().flex_1())
-            .child(button(
-                cx,
-                "Bluetooth Windows",
-                Bluetooth,
-                StyleBtn::Dark,
-                idle,
-            ))
-            .child(button(cx, "Nhật ký", Journal, StyleBtn::Dark, true))
-            .child(button(
-                cx,
-                if self.scan.is_some() {
-                    "Đang tìm…"
-                } else {
-                    "Làm mới"
-                },
-                Refresh,
-                StyleBtn::Dark,
-                idle,
-            ));
-        let mut nav = row()
-            .flex_shrink_0()
-            .bg(rgb(WHITE))
-            .border_b_1()
-            .border_color(rgb(LINE))
-            .px(px(22.))
-            .py(px(10.));
-        for (p, s) in [
-            (Page::File, "Tệp nhạc"),
-            (Page::System, "Âm thanh Windows"),
-            (Page::Cinema, "Rạp"),
-            (Page::Test, "Thử nhịp"),
-            (Page::Measure, "Đo bằng mic"),
-        ] {
-            nav = nav.child(toggle(
-                cx,
-                s,
-                Tab(p),
-                self.page == p,
-                idle || p == self.page,
-            ));
-        }
-        nav = nav.child(div().flex_1()).child(label(
-            if self.session.is_some() {
-                "Đang chạy"
-            } else {
-                "Chờ phát"
-            },
-            13.,
-            TEAL,
-        ));
-        let body = if self.page == Page::Cinema {
-            self.hall_page(w.viewport_size(), cx)
+        let area = w.viewport_size();
+        let page = if self.page == Job::Film {
+            self.hall(f32::from(area.width), cx).into_any_element()
         } else {
-            self.outputs(cx)
+            self.devices(cx).into_any_element()
         };
         col()
-            .gap_0()
             .size_full()
             .font_family("Segoe UI")
             .bg(rgb(BG))
             .text_color(rgb(INK))
-            .track_focus(self.focus.as_ref().unwrap())
-            .on_key_down(cx.listener(
-                |_, e: &KeyDownEvent, w, cx| match e.keystroke.key.as_str() {
-                    "tab" => {
-                        if e.keystroke.modifiers.shift {
-                            w.focus_prev(cx)
-                        } else {
-                            w.focus_next(cx)
-                        }
-                        cx.stop_propagation();
+            .track_focus(&self.focus)
+            .on_key_down(cx.listener(|_, e: &KeyDownEvent, w, cx| {
+                if e.keystroke.key == "tab" {
+                    if e.keystroke.modifiers.shift {
+                        w.focus_prev(cx);
+                    } else {
+                        w.focus_next(cx);
                     }
-                    _ => (),
-                },
-            ))
-            .child(head)
-            .child(nav)
-            .child(body)
-            .child(self.footer(cx))
+                    cx.stop_propagation();
+                }
+            }))
+            .child(
+                row()
+                    .flex_shrink_0()
+                    .justify_center()
+                    .pt(px(14.))
+                    .pb(px(10.))
+                    .child(self.tabs(cx)),
+            )
+            .child(page)
+            .child(self.footer(f32::from(area.height), cx))
     }
 }

@@ -1,11 +1,13 @@
 [package]
-name="syncbeat-panel-qa"
-version="0.6.0"
-edition="2021"
-publish=false
+name = "syncbeat-window-qa"
+version = "0.6.0"
+edition = "2021"
+publish = false
+
 [dependencies]
-gpui_kit={package="gpui", version="=0.3.0", default-features=false, features=["test-support"]}
-syncbeat={path=".."}
+gpui_kit = { package = "gpui", version = "=0.3.0", default-features = false, features = ["test-support"] }
+syncbeat = { path = ".." }
+
 [profile.dev]
-debug=0
-incremental=false
+debug = 0
+incremental = false
