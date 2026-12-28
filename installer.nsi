@@ -1,36 +1,69 @@
-Unicode true
+﻿Unicode true
 Target x86-unicode
 !include "MUI2.nsh"
+!include "LogicLib.nsh"
+!define VERSION "0.7.0"
 !define APPKEY "Software\Microsoft\Windows\CurrentVersion\Uninstall\SyncBeat"
-Name "SyncBeat 0.6.0"
-OutFile "SyncBeat-Setup-0.6.0-x64.exe"
+Name "SyncBeat ${VERSION}"
+OutFile "SyncBeat-Setup-${VERSION}-x64.exe"
 InstallDir "$LOCALAPPDATA\Programs\SyncBeat"
 RequestExecutionLevel user
+ManifestDPIAware true
 SetCompressor /SOLID lzma
-VIProductVersion "0.6.0.0"
+BrandingText "SyncBeat ${VERSION}"
+VIProductVersion "${VERSION}.0"
 VIAddVersionKey "ProductName" "SyncBeat"
 VIAddVersionKey "FileDescription" "SyncBeat Windows x64"
-VIAddVersionKey "FileVersion" "0.6.0"
+VIAddVersionKey "FileVersion" "${VERSION}"
 VIAddVersionKey "LegalCopyright" "SyncBeat 2026"
-!define MUI_ABORTWARNING
+!define MUI_ICON "assets\syncbeat.ico"
+!define MUI_UNICON "assets\syncbeat.ico"
+!define MUI_WELCOMEFINISHPAGE_BITMAP "assets\setup.bmp"
+!define MUI_WELCOMEPAGE_TITLE "SyncBeat ${VERSION}"
+!define MUI_WELCOMEPAGE_TEXT "Nghe cùng một bản nhạc trên nhiều tai nghe hoặc loa Bluetooth.$\r$\n$\r$\nBấm Cài đặt để bắt đầu. Nếu SyncBeat đang mở, bộ cài sẽ tự đóng ứng dụng."
+!define MUI_FINISHPAGE_TITLE "Đã cài xong"
+!define MUI_FINISHPAGE_TEXT "Kết nối các tai nghe hoặc loa với Windows, rồi mở SyncBeat."
+!define MUI_FINISHPAGE_RUN "$INSTDIR\SyncBeat.exe"
+!define MUI_FINISHPAGE_RUN_TEXT "Mở SyncBeat ngay"
+!define MUI_FINISHPAGE_NOREBOOTSUPPORT
 !insertmacro MUI_PAGE_WELCOME
 !insertmacro MUI_PAGE_INSTFILES
 !insertmacro MUI_PAGE_FINISH
 !insertmacro MUI_UNPAGE_CONFIRM
 !insertmacro MUI_UNPAGE_INSTFILES
 !insertmacro MUI_LANGUAGE "Vietnamese"
+
+; Windows keeps the file of a running program locked. So a running SyncBeat is closed the
+; way its user would do it, and gets a moment to fade out.
+!macro CloseApp
+  FindWindow $0 "Zed::Window" "SyncBeat"
+  ${If} $0 <> 0
+    SendMessage $0 ${WM_CLOSE} 0 0 /TIMEOUT=3000
+  ${EndIf}
+  ${For} $1 1 50
+    ClearErrors
+    Delete "$INSTDIR\SyncBeat.exe"
+    ${IfNot} ${Errors}
+      ${ExitFor}
+    ${EndIf}
+    Sleep 100
+  ${Next}
+!macroend
+
 Section
   SetShellVarContext current
   SetOutPath "$INSTDIR"
+  !insertmacro CloseApp
   File "SyncBeat.exe"
   File "Huong-dan.txt"
-  File "Bao-cao-0.6.md"
   File "THIRD-PARTY.txt"
-  Delete "$INSTDIR\Bao-cao-0.5.md" ; left by 0.5.x
+  ; Left by older versions.
+  Delete "$INSTDIR\Bao-cao-0.5.md"
+  Delete "$INSTDIR\Bao-cao-0.6.md"
   WriteUninstaller "$INSTDIR\Uninstall.exe"
   CreateShortcut "$SMPROGRAMS\SyncBeat.lnk" "$INSTDIR\SyncBeat.exe"
   WriteRegStr HKCU "${APPKEY}" "DisplayName" "SyncBeat"
-  WriteRegStr HKCU "${APPKEY}" "DisplayVersion" "0.6.0"
+  WriteRegStr HKCU "${APPKEY}" "DisplayVersion" "${VERSION}"
   WriteRegStr HKCU "${APPKEY}" "DisplayIcon" "$INSTDIR\SyncBeat.exe"
   WriteRegStr HKCU "${APPKEY}" "InstallLocation" "$INSTDIR"
   WriteRegStr HKCU "${APPKEY}" "UninstallString" '"$INSTDIR\Uninstall.exe"'
@@ -39,12 +72,19 @@ Section
 SectionEnd
 Section "Uninstall"
   SetShellVarContext current
+  !insertmacro CloseApp
   Delete "$SMPROGRAMS\SyncBeat.lnk"
-  Delete "$INSTDIR\SyncBeat.exe"
   Delete "$INSTDIR\Huong-dan.txt"
-  Delete "$INSTDIR\Bao-cao-0.6.md"
   Delete "$INSTDIR\THIRD-PARTY.txt"
   Delete "$INSTDIR\Uninstall.exe"
   RMDir "$INSTDIR"
+  Delete "$LOCALAPPDATA\SyncBeat\settings.json"
+  Delete "$LOCALAPPDATA\SyncBeat\log.txt"
+  Delete "$LOCALAPPDATA\SyncBeat\log-old.txt"
+  ; Written by versions before 0.7.
+  Delete "$LOCALAPPDATA\SyncBeat\levels.json"
+  Delete "$LOCALAPPDATA\SyncBeat\sessions.csv"
+  Delete "$LOCALAPPDATA\SyncBeat\previous.csv"
+  RMDir "$LOCALAPPDATA\SyncBeat"
   DeleteRegKey HKCU "${APPKEY}"
 SectionEnd

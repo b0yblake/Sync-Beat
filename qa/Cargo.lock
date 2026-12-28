@@ -6321,7 +6321,7 @@ dependencies = [
 
 [[package]]
 name = "syncbeat"
-version = "0.6.0"
+version = "0.7.0"
 dependencies = [
  "embed-resource",
  "gpui-kit",
@@ -6334,7 +6334,7 @@ dependencies = [
 
 [[package]]
 name = "syncbeat-window-qa"
-version = "0.6.0"
+version = "0.7.0"
 dependencies = [
  "gpui",
  "syncbeat",
