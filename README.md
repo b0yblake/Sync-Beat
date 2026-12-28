@@ -86,7 +86,7 @@ The effect is made from an ordinary stereo soundtrack. It is not real 5.1 surrou
 ## How it works
 
 ```mermaid
-flowchart LR
+flowchart TB
     app(["Any app"]) --> win["Windows main output"]
     win --> a(["Headphones A"])
     win -. "listens" .-> sync["SyncBeat"]

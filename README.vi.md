@@ -75,7 +75,7 @@ Hiệu ứng này được tách ra từ phim hai kênh, không phải âm thanh
 ## Cách hoạt động
 
 ```mermaid
-flowchart LR
+flowchart TB
     app(["Ứng dụng bất kỳ"]) --> win["Đầu ra chính của Windows"]
     win --> a(["Tai nghe A"])
     win -. "nghe lại" .-> sync["SyncBeat"]
