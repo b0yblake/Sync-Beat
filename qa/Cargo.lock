@@ -6323,6 +6323,7 @@ dependencies = [
 name = "syncbeat"
 version = "0.6.0"
 dependencies = [
+ "embed-resource",
  "gpui-kit",
  "serde",
  "serde_json",

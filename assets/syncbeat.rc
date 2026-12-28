@@ -1,0 +1,24 @@
+1 ICON "syncbeat.ico"
+
+1 VERSIONINFO
+FILEVERSION NUMBERS
+PRODUCTVERSION NUMBERS
+FILEOS 0x40004
+FILETYPE 1
+BEGIN
+    BLOCK "StringFileInfo"
+    BEGIN
+        BLOCK "042a04b0"
+        BEGIN
+            VALUE "FileDescription", "SyncBeat"
+            VALUE "FileVersion", VERSION
+            VALUE "OriginalFilename", "SyncBeat.exe"
+            VALUE "ProductName", "SyncBeat"
+            VALUE "ProductVersion", VERSION
+        END
+    END
+    BLOCK "VarFileInfo"
+    BEGIN
+        VALUE "Translation", 0x042a, 1200
+    END
+END
