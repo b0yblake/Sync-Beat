@@ -27,7 +27,7 @@ Các bài kiểm tra của 0.6.0 chỉ dùng một loa trong máy và tín hiệ
 - **Chia sẻ:** chọn thiết bị, bấm một nút, mở nhạc. Thiết bị Windows đang phát và hai thiết bị Bluetooth được chọn sẵn.
 - **Âm lượng và đồng bộ:** ẩn sau một dòng. Mở ra mới thấy âm lượng, bù trễ và số liệu đồng bộ.
 - **Rạp:** giữ lại, chỉ còn hình căn phòng và một nút.
-- **Phần lõi:** Windows tự phát tiếng ra một thiết bị, SyncBeat chỉ phát bản sao ra các thiết bị còn lại. Nếu SyncBeat gặp lỗi, vẫn còn một thiết bị có tiếng. Chi tiết nằm trong [README.md](README.md).
+- **Phần lõi:** Windows tự phát tiếng ra một thiết bị, SyncBeat chỉ phát bản sao ra các thiết bị còn lại. Nếu SyncBeat gặp lỗi, vẫn còn một thiết bị có tiếng. Chi tiết nằm trong [ghi chú kỹ thuật](docs/ky-thuat.md).
 
 ## Đã kiểm tra
 

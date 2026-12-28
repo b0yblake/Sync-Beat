@@ -1,61 +1,199 @@
-# SyncBeat 0.7.0 • ghi chú kỹ thuật
+<div align="center">
 
-Ứng dụng Windows viết bằng Rust, phát tiếng của máy ra nhiều tai nghe hoặc loa cùng lúc. Cách dùng nằm trong [Huong-dan.txt](Huong-dan.txt), lý do viết lại và phần chưa kiểm chứng nằm trong [Bao-cao-0.7.md](Bao-cao-0.7.md).
+<img src="docs/images/hero.jpg" alt="SyncBeat. One PC, two headphones, same music. The app window shows Anna's and Ben's headphones, both playing." />
 
-## Cách hoạt động
+# SyncBeat
 
-Windows tự phát tiếng ra **thiết bị dẫn**, tức là đầu ra chính của Windows. SyncBeat nghe lại đầu ra đó (WASAPI loopback) rồi phát một **bản sao** ra từng thiết bị còn lại. Nếu SyncBeat gặp lỗi, thiết bị dẫn vẫn có tiếng.
+**Listen together. SyncBeat plays the sound of one Windows PC on two or more Bluetooth headphones or speakers at the same time.**
 
-- **Một thiết bị, một dòng.** Tai nghe Bluetooth thường hiện thành hai đầu ra, một để nghe nhạc và một để gọi điện. Các đầu ra có chung container id được gộp lại, và đầu ra để gọi điện chỉ được dùng khi không còn cái nào khác.
-- **Chọn thiết bị dẫn.** Người dùng không phải chọn. Bình thường đó là thiết bị Windows đang phát. Chỉ bản sao mới phát muộn được, nên thiết bị có bù trễ nhỏ nhất luôn dẫn, và chỉ phần chênh lệch giữa các thiết bị được tính.
-- **Đổi đầu ra chính của Windows** đi qua `IPolicyConfig`. Giao diện này không có trong tài liệu của Microsoft, nhưng nhiều công cụ dùng từ thời Windows 7. Nếu Windows từ chối, SyncBeat đi theo đầu ra đang có tiếng.
-- **Đồng bộ.** Mỗi bản sao có đầu đọc riêng trên cùng một dòng thời gian, tự bù chênh lệch đồng hồ tối đa 0,2%. Phần đệm bắt đầu ở 30 ms và tăng 20 ms khi hụt, tối đa 150 ms.
-- **Nghe không được thì đổi cách.** Nếu Windows báo có tiếng mà loopback chỉ nhận im lặng, SyncBeat chuyển sang nghe mọi chương trình trừ chính nó. Cả hai cách đều im lặng thì ứng dụng đang phát không cho nghe lại, và cửa sổ nói rõ điều này.
-- **Rạp** dùng chung đường này. Loa giữa là thiết bị dẫn, hai loa bên nhận phần tiếng riêng của mỗi bên do `cinema.rs` tách ra.
+English · [Tiếng Việt](README.vi.md)
 
-## Tổ chức mã
+[![Latest release](https://img.shields.io/github/v/release/b0yblake/Sync-Beat?label=release&color=00786b)](https://github.com/b0yblake/Sync-Beat/releases/latest)
+![Platform: Windows 11 x64](https://img.shields.io/badge/platform-Windows%2011%20x64-0078D4)
+![Built with Rust](https://img.shields.io/badge/built%20with-Rust-B7410E)
 
-| Tệp | Nhiệm vụ |
+### [⬇ Download for Windows 11](https://github.com/b0yblake/Sync-Beat/releases/latest)
+
+[Get started](#first-song) · [Screenshots](#screenshots) · [Cinema mode](#cinema) · [How it works](#how) · [Questions](#questions) · [Troubleshooting](#trouble) · [Build from source](#dev)
+
+</div>
+
+---
+
+One laptop, one film, two people with Bluetooth headphones. Windows normally plays to only one of them.
+
+SyncBeat plays to both. Select your devices, press one button, and play something in the app you always use.
+
+- **Your own headphones are enough.** Ordinary Bluetooth works. Wired headphones, USB devices and the speakers of the PC can join in.
+- **Nothing to set up in your apps.** SyncBeat picks up what Windows is playing, whether it comes from a browser, a music app or a video player.
+- **One button.** If exactly two Bluetooth devices are connected, both are already selected.
+- **A volume for everyone.** Turning one device up or down does not affect the others.
+- **It comes back by itself.** If a device drops out, the others keep playing, and it joins again when it reconnects.
+- **Small and private.** A 3.3 MB download without a driver, an account or administrator rights. SyncBeat never goes online and records nothing.
+
+<a id="first-song"></a>
+
+## Get started
+
+You need a PC with Windows 11 (Intel or AMD, 64-bit).
+
+1. **Install.** Download `SyncBeat-Setup-0.7.0-x64.exe` from the [latest release](https://github.com/b0yblake/Sync-Beat/releases/latest) and open it.
+2. **Connect.** Connect your headphones or speakers in the Bluetooth settings of Windows.
+3. **Share.** Open SyncBeat, select at least two devices and press **Chia sẻ** (Share). Then play something.
+
+While it plays, you can minimize the window, or click a device to add or remove it. To finish, press **Dừng chia sẻ** (Stop sharing) or close the window. The music keeps playing on one device.
+
+> [!WARNING]
+> **Turn the volume down before you put your headphones on.** SyncBeat does not limit it.
+
+> [!NOTE]
+> The installer is not signed yet, so Windows may show a SmartScreen warning. If you downloaded it from this page, choose **More info**, then **Run anyway**.
+
+<a id="screenshots"></a>
+
+## Screenshots
+
+| Share | Volume and sync | Cinema mode |
+|:---:|:---:|:---:|
+| <img src="docs/images/share.png" width="270" alt="Two headphones are selected and playing. A large button at the bottom stops sharing." /> | <img src="docs/images/mixer.png" width="270" alt="The same window with the sliders open: volume and delay for each of the two headphones." /> | <img src="docs/images/cinema.png" width="270" alt="A dark room seen from behind the sofa, with a soundbar below the screen and one speaker on each side." /> |
+| Select, press, listen. | Hidden until you need it. | Speakers around the screen. |
+
+<sub>Taken with simulated devices.</sub>
+
+**The app speaks Vietnamese only for now.** Here is what the labels mean:
+
+| In the app | In English |
 |---|---|
-| `src/share.rs` | Gộp đầu ra thành thiết bị, chọn sẵn, quyết định thiết bị nào dẫn. |
-| `src/desk.rs` | Toàn bộ ứng dụng, không cần Windows và không cần cửa sổ: phiên phát, âm lượng, bù trễ, nhật ký. |
-| `src/engine.rs`, `src/mix.rs` | Dòng thời gian, đổi tần số lấy mẫu, bù trôi, phần đệm, tăng và giảm tiếng êm. |
-| `src/cinema.rs` | Tách tiếng hai bên và vị trí loa của Rạp. |
-| `src/words.rs` | Mọi câu chữ báo trạng thái. |
-| `src/sound.rs`, `src/system.rs` | WASAPI và các lời gọi Windows khác. Chỉ `system.rs` được dùng `unsafe`. |
-| `src/ui.rs`, `src/hall.rs`, `src/room.rs`, `src/icon.rs`, `src/window.rs` | Cửa sổ GPUI. |
-| `tests/pretend` | Máy tính giả lập, có thiết bị ra vào và Windows tự đổi đầu ra như thật. |
+| **Chia sẻ**, **Dừng chia sẻ** | Share, Stop sharing |
+| **Rạp**, **Bật Rạp**, **Tắt Rạp** | Cinema mode, Turn on, Turn off |
+| **Âm lượng và đồng bộ** | Volume and sync (opens the sliders) |
+| **Âm lượng**, **Bù trễ** | Volume, Delay |
+| **Kết nối thêm thiết bị Bluetooth** | Connect another Bluetooth device |
+| **Bật tiếng** | Unmute |
 
-Phần trong `lib.rs` không gọi Windows nên chạy được trong bài kiểm thử. Bàn điều khiển (`Desk`) có luồng riêng, mỗi đầu ra cũng có luồng riêng, nên một thiết bị Bluetooth chậm không làm treo cửa sổ hay thiết bị khác.
+<a id="cinema"></a>
 
-## Biên dịch trên Windows
+## Cinema mode
 
-Cần Rust stable MSVC từ 1.100.1, Visual Studio 2022 với Desktop development with C++, Windows SDK (có `fxc.exe` và `rc.exe`) và NSIS 3 (`winget install NSIS.NSIS`).
+Do you have two or three Bluetooth speakers? The **Rạp** page places them around your screen.
+
+Voices stay in the center speaker. Each side speaker plays only what belongs to its side, so it stays quiet while people just talk. Click a speaker in the picture to change it, or drag it to another place, then press **Bật Rạp** and start your film.
+
+The effect is made from an ordinary stereo soundtrack. It is not real 5.1 surround sound. This mode is experimental and has not been confirmed with real speakers yet, so [reports are very welcome](https://github.com/b0yblake/Sync-Beat/issues).
+
+<a id="how"></a>
+
+## How it works
+
+```mermaid
+flowchart LR
+    app(["Any app"]) --> win["Windows main output"]
+    win --> a(["Headphones A"])
+    win -. "listens" .-> sync["SyncBeat"]
+    sync -- "copy" --> b(["Headphones B"])
+    sync -- "copy" --> c(["Speaker C"])
+```
+
+Windows keeps playing to one device by itself. SyncBeat listens to that output and plays a copy on every other device you have selected. If SyncBeat ever fails, the first device still has sound.
+
+Every device runs on its own clock, so two of them slowly drift apart. SyncBeat keeps all copies on one timeline and corrects their speed all the time, by amounts too small to hear. In a simulated hour of music with drifting clocks, the copies stayed within 0.05 ms of that timeline after the first minute, without a single gap.
+
+<a id="questions"></a>
+
+## Questions
+
+**How many devices can I use at once?**<br>
+SyncBeat sets no limit, but the Bluetooth adapter of your PC does. Two headphones at once are confirmed. More may work, depending on your PC.
+
+**Doesn't Windows 11 already have Shared audio?**<br>
+It does, for two LE Audio accessories on a PC whose hardware and driver support LE Audio broadcast ([Microsoft's requirements](https://techcommunity.microsoft.com/blog/windowsosplatform/share-the-moment-listen-together-with-shared-audio/4522401)). SyncBeat uses the ordinary sound outputs of Windows, so classic Bluetooth, wired and USB devices work too.
+
+**Do all devices play at exactly the same moment?**<br>
+Copies play a little later than the first device, and Bluetooth devices add a delay of their own that SyncBeat cannot measure. With headphones this hardly matters, because everybody hears only their own. If speakers in one room sound like an echo, open **Âm lượng và đồng bộ** and raise the delay of the one that plays too early.
+
+**Does it work with every app?**<br>
+It shares what Windows plays. Some apps do not let other programs hear their sound, mostly with copy-protected films. SyncBeat tells you when that happens.
+
+**Is my sound recorded or sent anywhere?**<br>
+No. It only passes through the memory of your PC. Settings and a small log stay in `%LOCALAPPDATA%\SyncBeat` and are removed when you uninstall the app.
+
+**What does SyncBeat change in Windows?**<br>
+If needed, it moves the main output of Windows to a device you have selected, and leaves it there. A device you share for the first time is turned down to 50% if it was louder, unless Windows was already playing to it. After 30 minutes without sound, SyncBeat stops by itself.
+
+<a id="trouble"></a>
+
+## Troubleshooting
+
+The line above the large button always says what is going on.
+
+| You see | What it means | What to do |
+|---|---|---|
+| “*Device* đã ngắt kết nối. Sẽ tự phát lại khi kết nối lại.” | The device has disconnected. | Switch it on or reconnect it in Windows. SyncBeat continues by itself. |
+| “Chưa mở được *device*. Đang thử lại…” | The device does not open. SyncBeat keeps trying. | Switch it off and on again. Close any app that may have exclusive control of it. |
+| “*Device* đang tắt tiếng.” | The device is muted. | Press **Bật tiếng** (Unmute). |
+| “Ứng dụng đang phát không cho chia sẻ tiếng. Hãy thử ứng dụng khác.” | The app does not let others hear its sound. | Try another app or browser. |
+| Your headphones are not in the list | They are not connected to Windows. | Check the Bluetooth settings of Windows. |
+| The sound turns thin and quiet | An app uses the microphone of the headphones. | Close that app, or choose another microphone in it. |
+| The sound stutters | The Bluetooth radio is at its limit. | Move closer to the PC, or disconnect other Bluetooth devices. |
+
+Still stuck? [Open an issue](https://github.com/b0yblake/Sync-Beat/issues) and attach `log.txt` from the folder `%LOCALAPPDATA%\SyncBeat`. It contains no device names, no song titles and no sound.
+
+<a id="dev"></a>
+
+## Build from source
+
+SyncBeat is written in Rust. The window uses GPUI, the sound uses WASAPI. You need stable Rust for MSVC (1.100.1 or newer), Visual Studio 2022 with *Desktop development with C++*, and the Windows SDK.
 
 ```powershell
+git clone https://github.com/b0yblake/Sync-Beat.git
+cd Sync-Beat
 cargo test --locked
+cargo run --locked --release
+```
+
+The tests play whole sessions on a pretend PC, where headphones come and go and Windows changes its mind.
+
+<details>
+<summary><b>Make the installer</b></summary>
+
+<br>
+
+This also needs NSIS 3 (`winget install NSIS.NSIS`).
+
+```powershell
 $hide = "--remap-path-prefix=$env:USERPROFILE\.cargo\registry\src=crates"
 cargo build --locked --profile compact --config "target.x86_64-pc-windows-msvc.rustflags=['$hide']"
 Copy-Item target/compact/syncbeat.exe SyncBeat.exe
 & "${env:ProgramFiles(x86)}\NSIS\makensis.exe" installer.nsi
 ```
 
-- `$hide` giữ tên tài khoản Windows của máy biên dịch khỏi tệp phát hành.
-- `.cargo/config.toml` gộp thư viện C của MSVC vào tệp chạy, nên người dùng không cần cài Visual C++ Redistributable.
-- Số phiên bản nằm trong `Cargo.toml` và ở đầu `installer.nsi`.
-- Nếu đặt `CARGO_TARGET_DIR`, đường dẫn ở dòng `Copy-Item` sẽ khác.
+`$hide` keeps the name of your Windows account out of the program. If you have set `CARGO_TARGET_DIR`, the path in the third line is different.
 
-## Kiểm thử
+</details>
 
-| Lệnh | Kiểm tra gì |
+<details>
+<summary><b>Where to find what in the code</b></summary>
+
+<br>
+
+| Files | What they do |
 |---|---|
-| `cargo test --locked` | Quy tắc chọn thiết bị, các phiên phát trên máy giả lập, xử lý tín hiệu. |
-| `cargo test --locked --test soak -- --ignored --nocapture` | Một giờ nhạc với đồng hồ lệch, ở bốn tần số lấy mẫu. |
-| `cargo test --locked --test device -- --ignored --nocapture --test-threads=1` | Đầu ra thật của máy. Phát một tiếng ở −80 dBFS, tai không nghe được. Không đổi âm lượng hay đầu ra chính. |
-| `cargo run --locked` trong thư mục `qa` | Cửa sổ thật với chuột và bàn phím, trên máy giả lập. |
+| `src/share.rs` | Finds out which outputs belong to one device and decides which device plays first. |
+| `src/desk.rs` | The whole app without Windows and without a window. This is what most tests run. |
+| `src/engine.rs`, `src/mix.rs` | The common timeline, sample rates, drift, and fading in and out. |
+| `src/cinema.rs` | Splits a stereo film for cinema mode. |
+| `src/sound.rs`, `src/system.rs` | WASAPI and all other calls to Windows. |
+| `src/ui.rs`, `src/hall.rs`, `src/room.rs`, `src/window.rs`, `src/words.rs` | The window and everything it says. |
+| `tests/pretend` | The pretend PC. |
 
-Khi sửa đường âm thanh, hãy chạy cả `soak` và `device`. Thiết bị Bluetooth thật vẫn phải thử bằng tay, các bước nằm trong [Kiem-thu.txt](Kiem-thu.txt).
+</details>
 
-## Khi có báo lỗi
+More documents, all in Vietnamese: [user guide](Huong-dan.txt), [technical notes](docs/ky-thuat.md), [test sheet and results](Kiem-thu.txt), [why 0.7.0 was rewritten](Bao-cao-0.7.md).
 
-Tệp `%LOCALAPPDATA%\SyncBeat\log.txt` ghi thiết bị theo số thứ tự, kèm loại kết nối (`BTHENUM/3` là tai nghe Bluetooth, `BTHHFENUM/5` là đầu ra gọi điện), mã lỗi của Windows, số lần hụt tiếng và phần đệm. Tệp không có tên thiết bị, tên bài hay âm thanh.
+## Feedback
+
+Bug reports and ideas are welcome in [Issues](https://github.com/b0yblake/Sync-Beat/issues). It helps a lot to know which headphones or speakers you use, and whether they worked.
+
+## License
+
+SyncBeat does not have a license file yet. The licenses of the components it uses are listed in [THIRD-PARTY.txt](THIRD-PARTY.txt).
