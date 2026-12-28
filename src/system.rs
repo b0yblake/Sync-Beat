@@ -1,6 +1,6 @@
 // Every direct call to Windows that the audio library does not cover.
 use std::{sync::OnceLock, time::Instant};
-use syncbeat::share::Output;
+use syncbeat::{share::Output, words::Lang};
 use winapi_rs::{
     core::{w, Result, GUID, HRESULT, HSTRING, PCWSTR},
     Win32::{
@@ -9,6 +9,7 @@ use winapi_rs::{
             PKEY_Device_EnumeratorName,
         },
         Foundation::{CloseHandle, HANDLE, PROPERTYKEY, WAIT_ABANDONED, WAIT_OBJECT_0},
+        Globalization::GetUserDefaultUILanguage,
         Media::Audio::{
             eConsole, eMultimedia, ERole,
             Endpoints::{IAudioEndpointVolume, IAudioMeterInformation},
@@ -243,6 +244,11 @@ pub fn tell(text: &str) {
     }
 }
 
+// For the first start, until the user has chosen a language in the window.
+pub fn language() -> Lang {
+    // SAFETY: no arguments.
+    Lang::of_windows(unsafe { GetUserDefaultUILanguage() })
+}
 pub fn clock() -> String {
     // SAFETY: no arguments.
     let t = unsafe { GetLocalTime() };

@@ -42,6 +42,13 @@ fn main() {
         return;
     };
     set_hook(Box::new(|e| sound::note(&format!("fault: {e}"))));
+    let load = || {
+        let file = sound::folder().map(|dir| dir.join("settings.json"));
+        let mut prefs = file.map(|f| Prefs::load(&f)).unwrap_or_default();
+        prefs.lang.get_or_insert_with(system::language);
+        prefs
+    };
+    let lang = load().lang.unwrap_or_default();
     let (outbox, inbox) = mpsc::channel();
     let board = Arc::<window::Board>::default();
     let halt = Arc::<AtomicU64>::default();
@@ -56,9 +63,7 @@ fn main() {
                 Ok(sys) => sys,
                 Err(e) => return sound::note(&format!("no sound system: {e}")),
             };
-            let file = sound::folder().map(|dir| dir.join("settings.json"));
-            let prefs = file.map(|f| Prefs::load(&f)).unwrap_or_default();
-            let desk = Desk::new(sys, prefs, halt.clone());
+            let desk = Desk::new(sys, load(), halt.clone());
             window::serve(desk, &inbox, &board, &quit, system::now_ms);
         };
         // Whatever goes wrong in there, the buttons work again a moment later.
@@ -74,11 +79,12 @@ fn main() {
     let worker = thread::Builder::new()
         .name("SyncBeat desk".into())
         .spawn(worker);
-    window::run(outbox.clone(), board, halt, |e| {
+    window::run(outbox.clone(), board, halt, lang, move |e| {
         sound::note(&format!("no window: {e}"));
-        system::tell(
+        system::tell(lang.pick(
             "SyncBeat không mở được cửa sổ. Hãy cập nhật trình điều khiển màn hình rồi mở lại.",
-        );
+            "SyncBeat could not open its window. Please update your graphics driver and try again.",
+        ));
     });
     // The devices fade out and the settings are saved before the program ends.
     quit.store(true, Release);

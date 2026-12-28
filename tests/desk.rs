@@ -7,7 +7,7 @@ use syncbeat::{
     cinema::Spot,
     desk::*,
     prefs::Prefs,
-    words::{self, Tone},
+    words::{self, Lang, Tone},
 };
 
 struct Home {
@@ -536,7 +536,7 @@ fn half_an_hour_without_music_ends_it() {
     assert_eq!(h.desk.job(), Job::Share);
     h.wait(2 * 60 * 1000);
     assert_eq!(h.desk.job(), Job::None);
-    assert_eq!(h.says(), "Đã tự dừng vì 30 phút không có nhạc.");
+    assert_eq!(h.says(), "Đã tự dừng vì 30 phút không có tiếng.");
     assert!(h.pc.pc().live_voices().is_empty() && h.pc.pc().live_taps().is_empty());
 }
 #[test]
@@ -887,11 +887,46 @@ fn figures_of_a_copy() {
         relocks: 2,
         cushion: 40,
     });
-    let text = "Lệch 1,3 ms  ·  Bù tốc độ -12 ppm  ·  Đệm 40 ms  ·  Hụt 1  ·  Căn lại 2";
-    assert_eq!(words::timing(&row).as_deref(), Some(text));
+    let says = |l| words::timing(l, &row).unwrap();
     assert_eq!(
-        words::timing(&v.rows[1]),
+        says(Lang::Vietnamese),
+        "Lệch 1,3 ms  ·  Bù tốc độ -12 ppm  ·  Đệm 40 ms  ·  Hụt 1  ·  Căn lại 2"
+    );
+    assert_eq!(
+        says(Lang::English),
+        "Off by 1.3 ms  ·  Speed -12 ppm  ·  Buffer 40 ms  ·  Gaps 1  ·  Resyncs 2"
+    );
+    assert_eq!(
+        words::timing(Lang::English, &v.rows[1]),
         None,
         "the lead has nothing to keep up with"
     );
+}
+#[test]
+fn the_language_changes_while_the_music_plays() {
+    let mut h = Home::with_two_headsets();
+    h.music(0.2);
+    h.press(Cmd::Start(Job::Share));
+    h.click("Loa của máy");
+    assert_eq!(h.says(), "Đang phát trên 3 thiết bị.");
+    let v = h.press(Cmd::Language(Lang::English));
+    assert_eq!(words::share(&v).0, "Playing on 3 devices.");
+    assert_eq!(
+        h.ticked(),
+        ["Bose QuietComfort", "WH-1000XM4", "PC speaker"]
+    );
+    assert_eq!(h.heard(), ["bose", "pc", "sony"]);
+    assert_eq!(h.pc.pc().voices.len(), 2, "opened again");
+    h.pc.pc().main = Some("pc".into());
+    h.wait(3000);
+    let v = h.press(Cmd::Stop);
+    let alone = "Stopped. The sound now plays only on PC speaker.";
+    assert_eq!(words::share(&v).0, alone);
+
+    // The next start speaks it from the first moment on.
+    let saved = h.pc.pc().saved.clone().unwrap();
+    let mut h = Home::new(saved);
+    assert_eq!(h.desk.view().lang, Lang::English);
+    let v = h.press(Cmd::Language(Lang::Vietnamese));
+    assert_eq!(v.rows[0].name, "Loa của máy");
 }

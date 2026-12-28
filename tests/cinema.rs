@@ -274,6 +274,7 @@ fn settings_survive_and_damage_does_not_matter() {
     let path = dir.join("settings.json");
     assert_eq!(Prefs::load(&path), Prefs::default());
     let mut p = Prefs {
+        lang: Some(syncbeat::words::Lang::English),
         seats: Some(seats("a", "b", "")),
         ..Default::default()
     };

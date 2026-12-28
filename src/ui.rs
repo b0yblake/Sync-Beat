@@ -15,7 +15,7 @@ use syncbeat::{
     cinema::Spot,
     desk::{Cmd, Job, Row, State, View},
     engine::MAX_DELAY,
-    words::{self, Push, Tone},
+    words::{self, Lang, Push, Tone},
 };
 #[path = "hall.rs"]
 mod hall;
@@ -60,6 +60,7 @@ impl Panel {
     pub fn new(
         send: impl Fn(Cmd) + 'static,
         halt: Arc<AtomicU64>,
+        lang: Lang,
         w: &mut Window,
         cx: &mut Context<Self>,
     ) -> Self {
@@ -81,7 +82,10 @@ impl Panel {
             send: Box::new(send),
             halt,
             focus,
-            view: View::default(),
+            view: View {
+                lang,
+                ..View::default()
+            },
             page: Job::Share,
             open: None,
             nudged: false,
@@ -313,9 +317,10 @@ impl Panel {
             )
             .size_full()
         };
+        let l = self.view.lang;
         let (kind, key) = match &knob {
-            Knob::Volume(key) => ("Âm lượng", format!("volume-{key}")),
-            Knob::Delay(key) => ("Bù trễ", format!("delay-{key}")),
+            Knob::Volume(key) => (l.pick("Âm lượng", "Volume"), format!("volume-{key}")),
+            Knob::Delay(key) => (l.pick("Bù trễ", "Delay"), format!("delay-{key}")),
         };
         let (k, down) = (knob.clone(), knob);
         press(key, format!("{kind} {name}"), Role::Slider)
@@ -351,15 +356,19 @@ impl Panel {
     }
 
     fn tabs(&self, cx: &Context<Self>) -> Div {
+        let l = self.view.lang;
         let mut bar = row().gap(px(4.)).p(px(4.)).rounded(px(12.)).bg(rgb(GREY));
-        for (page, name) in [(Job::Share, "Chia sẻ"), (Job::Film, "Rạp")] {
+        for (page, name) in [
+            (Job::Share, l.pick("Chia sẻ", "Share")),
+            (Job::Film, l.pick("Rạp", "Cinema")),
+        ] {
             let here = self.page == page;
             let runs = self.view.job == page;
             let color = if here { INK } else { MUTED };
             let mut tab = press(format!("tab-{page:?}"), name, Role::Tab)
                 .aria_selected(here)
                 .justify_center()
-                .min_w(px(116.))
+                .min_w(px(100.))
                 .h(px(34.))
                 .rounded(px(9.))
                 .when(here, |s| s.bg(rgb(WHITE)))
@@ -372,6 +381,17 @@ impl Panel {
             bar = bar.child(tab);
         }
         bar
+    }
+    // One click changes to the other language. It is named in that language.
+    fn language(&self, cx: &Context<Self>) -> Stateful<Div> {
+        let other = self.view.lang.other();
+        press("language", other.name(), Role::Button)
+            .h(px(34.))
+            .px(px(8.))
+            .rounded(px(8.))
+            .hover(|s| s.bg(rgb(GREY)))
+            .child(bold(other.name(), 13., MUTED))
+            .on_click(cx.listener(move |p, _, _, _| (p.send)(Cmd::Language(other))))
     }
     fn card(&self, r: &Row, cx: &Context<Self>) -> Stateful<Div> {
         let (text, lit) = words::place(r, &self.view);
@@ -414,6 +434,7 @@ impl Panel {
         .on_click(cx.listener(move |p, _, _, cx| p.toggle(&key, cx)))
     }
     fn devices(&self, cx: &Context<Self>) -> Stateful<Div> {
+        let l = self.view.lang;
         let rows = &self.view.rows;
         let mut list = col()
             .w_full()
@@ -425,8 +446,11 @@ impl Panel {
             .gap(px(8.))
             .child(
                 heading(
-                    "Chọn tai nghe hoặc loa",
-                    "Nhạc trên máy sẽ phát ra mọi thiết bị bạn chọn.",
+                    l.pick("Chọn tai nghe hoặc loa", "Choose headphones or speakers"),
+                    l.pick(
+                        "Nhạc trên máy sẽ phát ra mọi thiết bị bạn chọn.",
+                        "Your PC will play on every device you select.",
+                    ),
                 )
                 .pb(px(6.)),
             );
@@ -434,7 +458,10 @@ impl Panel {
             list = list.child(self.card(r, cx));
         }
         if rows.len() >= 2 {
-            let name = "Kết nối thêm thiết bị Bluetooth";
+            let name = l.pick(
+                "Kết nối thêm thiết bị Bluetooth",
+                "Connect another Bluetooth device",
+            );
             list = list.child(
                 row().child(
                     press("connect", name, Role::Link)
@@ -448,7 +475,10 @@ impl Panel {
                 ),
             );
         } else if self.view.ready {
-            let text = "Tai nghe và loa sẽ tự hiện ở đây khi kết nối với máy.";
+            let text = l.pick(
+                "Tai nghe và loa sẽ tự hiện ở đây khi kết nối với máy.",
+                "Headphones and speakers appear here as soon as they are connected.",
+            );
             list = list.child(label(text, 14., MUTED).pt(px(4.)));
         }
         div()
@@ -461,6 +491,7 @@ impl Panel {
 
     // One line for each device that plays: how loud, and how much later.
     fn mixer(&self, tall: f32, cx: &Context<Self>) -> Stateful<Div> {
+        let l = self.view.lang;
         let value =
             |s: String, wide: f32| label(s, 13., INK).w(px(wide)).flex_shrink_0().text_right();
         let title = |s: &'static str| {
@@ -475,15 +506,16 @@ impl Panel {
             .flex_shrink_0()
             .gap(px(2.));
         if members.is_empty() {
-            return table.child(label("Chọn thiết bị trước.", 13., MUTED));
+            let text = l.pick("Chọn thiết bị trước.", "Select a device first.");
+            return table.child(label(text, 13., MUTED));
         }
         table = table.child(
             row()
                 .gap(px(10.))
                 .child(div().w(px(118.)).flex_shrink_0())
-                .child(title("Âm lượng"))
+                .child(title(l.pick("Âm lượng", "Volume")))
                 .child(div().w(px(38.)).flex_shrink_0())
-                .child(title("Bù trễ"))
+                .child(title(l.pick("Bù trễ", "Delay")))
                 .child(div().w(px(50.)).flex_shrink_0()),
         );
         for r in members {
@@ -492,7 +524,7 @@ impl Panel {
                 .zip(&self.view.spots)
                 .find(|(_, x)| x.as_ref().is_some_and(|x| x.key == r.key))
                 .filter(|_| self.page == Job::Film);
-            let name = place.map_or(r.name.as_str(), |(s, _)| hall::side(s));
+            let name = place.map_or(r.name.as_str(), |(s, _)| hall::side(l, s));
             let mut line = row().h(px(34.)).flex_shrink_0().gap(px(10.)).child(
                 bold(name.to_owned(), 13., INK)
                     .w(px(118.))
@@ -500,7 +532,8 @@ impl Panel {
                     .truncate(),
             );
             let Some(volume) = r.volume.filter(|_| r.state != State::Away) else {
-                table = table.child(line.child(label("Chưa kết nối", 13., MUTED)));
+                let text = l.pick("Chưa kết nối", "Not connected");
+                table = table.child(line.child(label(text, 13., MUTED)));
                 continue;
             };
             let knob = Knob::Volume(r.key.clone());
@@ -516,13 +549,14 @@ impl Panel {
                     .child(value(format!("{shown} ms"), 50.));
             } else {
                 // May run on into the empty column behind it.
-                let note = label("luôn phát trước", 13., MUTED).pl(px(4.));
+                let note = l.pick("luôn phát trước", "always plays first");
+                let note = label(note, 13., MUTED).pl(px(4.));
                 line = line
                     .child(div().flex_1().min_w_0().whitespace_nowrap().child(note))
                     .child(div().w(px(50.)).flex_shrink_0());
             }
             table = table.child(line);
-            if let Some(text) = words::timing(r) {
+            if let Some(text) = words::timing(l, r) {
                 table = table.child(
                     label(text, 12., MUTED)
                         .debug_selector(|| "timing".into())
@@ -532,7 +566,10 @@ impl Panel {
                 );
             }
         }
-        let hint = "Nghe như bị vọng? Tăng bù trễ của thiết bị phát sớm hơn.";
+        let hint = l.pick(
+            "Nghe như bị vọng? Tăng bù trễ của thiết bị phát sớm hơn.",
+            "Hear an echo? Raise the delay of the device that plays too early.",
+        );
         table.child(
             row()
                 .flex_shrink_0()
@@ -542,6 +579,7 @@ impl Panel {
         )
     }
     fn footer(&self, height: f32, cx: &Context<Self>) -> Div {
+        let l = self.view.lang;
         let page = self.page;
         let (text, mut tone) = words::say(&self.view, page);
         let (push, name) = words::push(&self.view, page);
@@ -567,15 +605,16 @@ impl Panel {
         );
         let silent: Vec<String> = words::silent(&self.view, page);
         if !silent.is_empty() {
+            let unmute = l.pick("Bật tiếng", "Unmute");
             status = status.child(
-                press("unmute", "Bật tiếng", Role::Button)
+                press("unmute", unmute, Role::Button)
                     .h(px(34.))
                     .px(px(14.))
                     .rounded(px(9.))
                     .bg(rgb(GREY))
                     .hover(|s| s.bg(rgb(0xd3dee5)))
                     .focus_visible(|s| s.border_color(rgb(RING)))
-                    .child(bold("Bật tiếng", 13.5, INK))
+                    .child(bold(unmute, 13.5, INK))
                     .on_click(cx.listener(move |p, _, _, _| {
                         for key in &silent {
                             (p.send)(Cmd::Unmute(key.clone()));
@@ -584,7 +623,7 @@ impl Panel {
             );
         }
         let open = self.open.is_some();
-        let more = "Âm lượng và đồng bộ";
+        let more = l.pick("Âm lượng và đồng bộ", "Volume and sync");
         let mut inner = col()
             .w_full()
             .max_w(px(COLUMN))
@@ -660,11 +699,17 @@ impl Render for Panel {
             }))
             .child(
                 row()
+                    .relative()
                     .flex_shrink_0()
+                    .w_full()
+                    .max_w(px(COLUMN))
+                    .mx_auto()
                     .justify_center()
                     .pt(px(14.))
                     .pb(px(10.))
-                    .child(self.tabs(cx)),
+                    .child(self.tabs(cx))
+                    // Its text ends where the cards end.
+                    .child(self.language(cx).absolute().top(px(18.)).right(px(15.))),
             )
             .child(page)
             .child(self.footer(f32::from(area.height), cx))

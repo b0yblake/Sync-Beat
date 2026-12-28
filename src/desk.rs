@@ -5,7 +5,8 @@ use crate::{
     engine::{Controls, Health, Line, MAX_DELAY},
     mix::Feed,
     prefs::Prefs,
-    share::{devices, owner, Choice, Device, Director, Kind, Output, Plan, Scene},
+    share::{devices, owner, Choice, Device, Director, Kind, Output, Plan, Scene, NAMELESS},
+    words::{self, Lang},
 };
 use std::{
     collections::BTreeMap,
@@ -60,6 +61,7 @@ pub enum Cmd {
     Seat(Spot, Option<String>),
     Swap(Spot, Spot),
     Watch(bool), // whether anybody looks at the window
+    Language(Lang),
 }
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum Notice {
@@ -87,7 +89,7 @@ pub struct Sync {
 #[derive(Clone, Debug, PartialEq)]
 pub struct Row {
     pub key: String,
-    pub name: String,
+    pub name: String, // as the window shows it
     pub kind: Kind,
     pub bluetooth: bool,
     pub main: bool, // Windows plays to it
@@ -101,6 +103,7 @@ pub struct Row {
 }
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct View {
+    pub lang: Lang,
     pub ready: bool,
     pub job: Job,
     pub number: u64,
@@ -259,6 +262,9 @@ impl<B: Backend> Desk<B> {
     fn home(&self) -> Option<&Device> {
         owner(&self.devices, self.main.as_deref()?)
     }
+    fn lang(&self) -> Lang {
+        self.prefs.lang.unwrap_or_default()
+    }
     fn touch(&mut self) {
         self.dirty.get_or_insert(self.now);
     }
@@ -369,6 +375,10 @@ impl<B: Backend> Desk<B> {
             Cmd::Watch(on) => {
                 self.watched = on;
                 self.measured = None;
+            }
+            Cmd::Language(lang) => {
+                self.prefs.lang = Some(lang);
+                self.touch();
             }
             Cmd::Volume(key, percent) => {
                 self.wanted.insert(key, percent.min(100));
@@ -778,6 +788,7 @@ impl<B: Backend> Desk<B> {
         let heard = |t: u64| self.now.saturating_sub(t) < QUIET_MS;
         let s = self.session.as_ref();
         View {
+            lang: self.lang(),
             ready: self.ready,
             job,
             number: self.number,
@@ -786,7 +797,7 @@ impl<B: Backend> Desk<B> {
             barred: s
                 .and_then(|s| s.tap.as_ref())
                 .is_some_and(|t| t.stream.0.barred()),
-            main: home.map(|d| d.name),
+            main: home.map(|d| words::name(self.lang(), &d.name)),
             rows,
             spots,
             notice: self.notice,
@@ -806,13 +817,13 @@ impl<B: Backend> Desk<B> {
             Some(d) => (d.name.clone(), d.kind, d.bluetooth),
             None => {
                 let name = saved.filter(|n| !n.is_empty());
-                (name.unwrap_or("Loa đã chọn".into()), Kind::Speaker, true)
+                (name.unwrap_or(NAMELESS.into()), Kind::Speaker, true)
             }
         };
         let volume = self.volumes.get(key).copied().filter(|_| here.is_some());
         let mut row = Row {
             key: key.to_owned(),
-            name,
+            name: words::name(self.lang(), &name),
             kind,
             bluetooth,
             main,

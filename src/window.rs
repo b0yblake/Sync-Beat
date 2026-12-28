@@ -12,7 +12,10 @@ use std::{
     task::{Poll, Waker},
     time::Duration,
 };
-use syncbeat::desk::{Backend, Cmd, Desk, View};
+use syncbeat::{
+    desk::{Backend, Cmd, Desk, View},
+    words::Lang,
+};
 
 // The latest view. Only the newest one counts, so nothing piles up while the window is busy.
 #[derive(Default)]
@@ -77,6 +80,7 @@ pub fn run(
     outbox: Sender<Cmd>,
     board: Arc<Board>,
     halt: Arc<AtomicU64>,
+    lang: Lang, // until the first view is there
     failed: impl FnOnce(String) + 'static,
 ) {
     gpui_kit::application().run(move |cx| {
@@ -100,7 +104,7 @@ pub fn run(
         let window = gpui_kit::open_window(options, cx, move |w, cx| {
             cx.new(|cx| {
                 let send = move |cmd| drop(outbox.send(cmd));
-                let panel = Panel::new(send, halt, w, cx);
+                let panel = Panel::new(send, halt, lang, w, cx);
                 cx.observe_window_visibility(w, |p: &mut Panel, _, w, _| p.watch(w.is_visible()))
                     .detach();
                 cx.spawn(async move |this, cx| {

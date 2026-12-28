@@ -1,6 +1,6 @@
 // What is remembered between two runs. Device names are only kept on this PC, so that a
 // speaker that is switched off can still be shown.
-use crate::{cinema::Seats, engine::MAX_DELAY};
+use crate::{cinema::Seats, engine::MAX_DELAY, words::Lang};
 use serde::{Deserialize, Serialize};
 use std::{
     collections::{BTreeMap, BTreeSet},
@@ -18,16 +18,21 @@ pub struct Known {
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Prefs {
+    pub lang: Option<Lang>,       // None before the first start
     pub shared: BTreeSet<String>, // devices of the last session
     pub devices: BTreeMap<String, Known>,
     pub seats: Option<Seats>, // only after the user has arranged or started something
 }
 impl Prefs {
     pub fn load(path: &Path) -> Self {
-        let mut p: Self = fs::read(path)
-            .ok()
-            .and_then(|b| serde_json::from_slice(&b).ok())
-            .unwrap_or_default();
+        let old = fs::read(path).ok();
+        let old = old.and_then(|b| serde_json::from_slice::<Self>(&b).ok());
+        // Before 0.8 there was only Vietnamese. Whoever has used that keeps it.
+        let old = old.map(|p| Self {
+            lang: p.lang.or(Some(Lang::Vietnamese)),
+            ..p
+        });
+        let mut p = old.unwrap_or_default();
         for d in p.devices.values_mut() {
             d.delay = d.delay.min(MAX_DELAY);
             d.side = d.side.min(MAX_DELAY);

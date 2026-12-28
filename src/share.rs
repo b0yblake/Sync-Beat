@@ -19,6 +19,11 @@ const HEADSET: u32 = 5;
 const DISPLAY: u32 = 9;
 // Everything built into the PC shares this group, although it is not one device.
 const COMPUTER: &str = "{00000000-0000-0000-ffff-ffffffffffff}";
+// Names of devices whose own name would help nobody. words.rs says them in the language of
+// the window.
+pub const PC_SPEAKER: &str = "~pc";
+pub const WIRED: &str = "~wired";
+pub const NAMELESS: &str = "~nameless";
 
 impl Output {
     fn wireless(&self) -> bool {
@@ -135,8 +140,8 @@ fn describe(o: &Output, wireless: bool) -> (String, Kind) {
         let worn = matches!(o.form, HEADPHONES | HEADSET);
         match o.form {
             DISPLAY => (o.label.trim().to_owned(), Kind::Screen),
-            1 if built_in => ("Loa của máy".into(), Kind::Computer),
-            _ if built_in && worn => ("Tai nghe cắm dây".into(), Kind::Headphones),
+            1 if built_in => (PC_SPEAKER.into(), Kind::Computer),
+            _ if built_in && worn => (WIRED.into(), Kind::Headphones),
             _ if o.bus == "USB" && !name.is_empty() => (
                 name.to_owned(),
                 if worn {
@@ -150,7 +155,7 @@ fn describe(o: &Output, wireless: bool) -> (String, Kind) {
         }
     };
     if name.is_empty() {
-        ("Thiết bị âm thanh".into(), kind)
+        (NAMELESS.into(), kind)
     } else {
         (name, kind)
     }

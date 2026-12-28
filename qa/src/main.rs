@@ -23,6 +23,7 @@ use std::{
 use syncbeat::{
     desk::{Cmd, Desk, Job, View},
     prefs::Prefs,
+    words::Lang,
 };
 use ui::Panel;
 
@@ -125,6 +126,9 @@ impl Home<'_> {
             assert!(b.right() <= px(w) && b.bottom() <= px(h), "{w}x{h}: {b:?}");
         }
         assert!(main.size.height >= px(44.) && status.bottom() <= main.top());
+        let [tab, lang] = ["tab-Film", "language"].map(|x| self.place(x));
+        let free = lang.left() - tab.right();
+        assert!(free >= px(4.) && lang.right() <= px(w), "{w}x{h}: {lang:?}");
         let more = self.place("more");
         assert!(more.bottom() <= status.top(), "{w}x{h}: {more:?}");
         if film {
@@ -155,7 +159,7 @@ fn main() {
     let stop = halt.clone();
     let (panel, ctx) = test.add_window_view(|w, cx| {
         let send = move |cmd| tx.send(cmd).unwrap();
-        Panel::new(send, stop, w, cx)
+        Panel::new(send, stop, Lang::Vietnamese, w, cx)
     });
     let pc = Pretend::default();
     pc.pc().plug([laptop()]);
@@ -173,9 +177,10 @@ fn main() {
     share(&mut home);
     sliders(&mut home);
     keyboard(&mut home);
+    language(&mut home);
     layouts(&mut home);
     film(&mut home);
-    println!("The window passed: sharing, sliders, keyboard, sizes and film page.");
+    println!("The window passed: sharing, sliders, keyboard, languages, sizes and film page.");
 }
 
 fn share(home: &mut Home) {
@@ -280,9 +285,9 @@ fn sliders(home: &mut Home) {
     home.keys("escape");
 }
 fn keyboard(home: &mut Home) {
-    // From the tabs over the cards to the large button, without a mouse.
+    // From the tabs and the language over the cards to the large button, without a mouse.
     home.click("tab-Share");
-    home.keys("tab tab");
+    home.keys("tab tab tab");
     let ticks = |home: &mut Home| home.view().rows.iter().filter(|r| r.ticked).count();
     assert_eq!(ticks(home), 2);
     home.keys("enter");
@@ -295,14 +300,28 @@ fn keyboard(home: &mut Home) {
     home.keys("enter");
     assert_eq!(home.view().job, Job::None);
 }
+fn language(home: &mut Home) {
+    // One click, also while the music plays, and another one back.
+    home.click("main");
+    for lang in [Lang::English, Lang::Vietnamese] {
+        home.click("language");
+        assert_eq!(home.view().lang, lang);
+        assert_eq!(home.view().job, Job::Share);
+        assert_eq!(home.pc.pc().copies().len(), 1);
+    }
+    home.keys("escape");
+}
 fn layouts(home: &mut Home) {
     for (w, h) in [(440., 490.), (540., 660.), (900., 560.), (1600., 1000.)] {
         for page in ["tab-Share", "tab-Film"] {
             home.resize(w, h);
             home.click(page);
-            for open in [true, false] {
+            for open in [true, false, true, false] {
                 home.click("more");
                 home.check_layout(w, h, page == "tab-Film", open);
+                if !open {
+                    home.click("language");
+                }
             }
         }
     }

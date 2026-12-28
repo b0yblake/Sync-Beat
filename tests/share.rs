@@ -18,7 +18,7 @@ fn a_headset_is_one_row_with_its_good_output() {
     let list = devices(&all);
     assert_eq!(
         names(&list),
-        ["Bose QuietComfort", "WH-1000XM4", "Loa của máy"]
+        ["Bose QuietComfort", "WH-1000XM4", PC_SPEAKER]
     );
     assert_eq!(list[0].id, "bose");
     assert_eq!(list[1].id, "sony");
@@ -80,9 +80,9 @@ fn names_that_people_know() {
         [
             "JBL Flip 5",
             "JBL Flip 5 (2)",
-            "Thiết bị âm thanh",
-            "Tai nghe cắm dây",
-            "Loa của máy",
+            NAMELESS,
+            WIRED,
+            PC_SPEAKER,
             "CABLE Input (VB-Audio Virtual Cable)",
             "USB Audio Device",
             "USB Audio Device (2)",

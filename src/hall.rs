@@ -24,11 +24,11 @@ impl Render for Carry {
             .py(px(5.))
     }
 }
-pub(super) fn side(spot: Spot) -> &'static str {
+pub(super) fn side(l: Lang, spot: Spot) -> &'static str {
     match spot {
-        Spot::Left => "Bên trái",
-        Spot::Center => "Ở giữa",
-        Spot::Right => "Bên phải",
+        Spot::Left => l.pick("Bên trái", "Left"),
+        Spot::Center => l.pick("Ở giữa", "Center"),
+        Spot::Right => l.pick("Bên phải", "Right"),
     }
 }
 
@@ -55,6 +55,7 @@ impl Panel {
         // The picture knows its size only after the rest of the page has been laid out.
         let build =
             cx.processor(|p, area: Size<Pixels>, _, cx| p.room(area, cx).into_any_element());
+        let l = self.view.lang;
         let wide = width.min(COLUMN) - 48.;
         let tall = 0.78 * wide;
         let picture = canvas(
@@ -75,8 +76,11 @@ impl Panel {
             .gap(px(14.))
             .child(
                 heading(
-                    "Xếp loa quanh ghế",
-                    "Bấm vào một loa để đổi. Kéo để hoán vị.",
+                    l.pick("Xếp loa quanh ghế", "Arrange your speakers"),
+                    l.pick(
+                        "Bấm vào một loa để đổi. Kéo để hoán vị.",
+                        "Click a speaker to change it. Drag it to swap places.",
+                    ),
                 )
                 .w(px(wide)),
             )
@@ -121,16 +125,17 @@ impl Panel {
     }
     // One position in the picture: a button that opens the list, and a place to drop on.
     fn position(&self, spot: Spot, w: f32, h: f32, cx: &Context<Self>) -> Stateful<Div> {
+        let l = self.view.lang;
         let [x, y, wide, tall, text] = room::area(spot, w, h);
         let row = self.seat(spot);
         let here = row.is_some_and(|r| r.state != State::Away);
         let name: SharedString = row
-            .map_or("Chọn loa", |r| r.name.as_str())
+            .map_or(l.pick("Chọn loa", "Add speaker"), |r| r.name.as_str())
             .to_owned()
             .into();
         let mut cell = press(
             format!("position-{spot:?}"),
-            format!("{}: {name}", side(spot)),
+            format!("{}: {name}", side(l, spot)),
             Role::Button,
         )
         .absolute()
@@ -169,7 +174,8 @@ impl Panel {
             cx.notify();
         }));
         if row.is_some() && !here {
-            cell = cell.child(label("chưa kết nối", 12., PALE).flex_shrink_0());
+            let text = l.pick("chưa kết nối", "not connected");
+            cell = cell.child(label(text, 12., PALE).flex_shrink_0());
         }
         if self.spot == Some(spot) {
             cell = cell.border_color(rgb(AMBER)).bg(rgba(0xf3bc5614));
@@ -182,6 +188,7 @@ impl Panel {
         cell
     }
     fn choices(&self, spot: Spot, w: f32, h: f32, cx: &Context<Self>) -> Stateful<Div> {
+        let l = self.view.lang;
         // Next to the position, so the speaker that is about to change stays visible.
         let [x, _, cell, ..] = room::area(spot, w, h);
         let wide = 270f32.min(w - 16.);
@@ -206,7 +213,7 @@ impl Panel {
             .border_color(rgb(0x3b4c6e))
             .bg(rgb(0x131d33))
             .child(
-                bold(side(spot), 13., PALE)
+                bold(side(l, spot), 13., PALE)
                     .flex_shrink_0()
                     .px(px(10.))
                     .py(px(4.)),
@@ -222,15 +229,16 @@ impl Panel {
                 Some(r.key.clone()),
                 r.name.clone(),
                 elsewhere.map_or("", |s| match s {
-                    Spot::Left => "đang bên trái",
-                    Spot::Center => "đang ở giữa",
-                    Spot::Right => "đang bên phải",
+                    Spot::Left => l.pick("đang bên trái", "on the left"),
+                    Spot::Center => l.pick("đang ở giữa", "in the center"),
+                    Spot::Right => l.pick("đang bên phải", "on the right"),
                 }),
                 now == Some(&r.key),
             ));
         }
         if spot != Spot::Center {
-            list = list.child(option(cx, spot, None, "Để trống".into(), "", now.is_none()));
+            let name = l.pick("Để trống", "Leave empty").to_owned();
+            list = list.child(option(cx, spot, None, name, "", now.is_none()));
         }
         list
     }
