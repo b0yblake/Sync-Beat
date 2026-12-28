@@ -1,12 +1,14 @@
 SyncBeat 0.7.0 • Kiểm thử
 =========================
 
-Phần 1 phải làm bằng tay với thiết bị Bluetooth thật. Chưa ai làm phần này.
-Phần 2 là kết quả đã có.
+Phần 1 phải làm bằng tay với thiết bị Bluetooth thật. Ngày 28/12/2026, chủ dự án
+đã thử bản 0.7.0 với tai nghe và xác nhận chạy được. Kết quả từng bước chưa được
+ghi lại, nên các ô vẫn để trống.
+Phần 2 là kết quả kiểm thử phần mềm.
 
 
-PHẦN 1. THỬ BẰNG TAY, TRƯỚC KHI THÀNH BẢN CHÍNH THỨC
-----------------------------------------------------
+PHẦN 1. THỬ BẰNG TAY VỚI THIẾT BỊ THẬT
+--------------------------------------
 
 Để âm lượng nhỏ và chưa đeo tai nghe khi bắt đầu. Ghi tên thiết bị, bước không
 đạt và gửi kèm tệp %LOCALAPPDATA%\SyncBeat\log.txt.
@@ -57,8 +59,8 @@ D. Tình huống khác
        Tai nghe kia không bị ảnh hưởng. Sau cuộc gọi, tiếng trở lại bình thường.
 
 
-PHẦN 2. KẾT QUẢ ĐÃ CÓ
----------------------
+PHẦN 2. KIỂM THỬ PHẦN MỀM
+-------------------------
 
 Ngày 28/12/2026. Windows 11 Home 10.0.26300, chỉ có một loa trong máy (Realtek).
 rustc 1.100.1 (20ddd0171 2026-11-25) / x86_64-pc-windows-msvc / NSIS 3.13

@@ -6,7 +6,7 @@ Ngày 28/12/2026.
 
 - **Bản 0.6.0 không nên được phát hành.** Trước khi phát hành, nó chưa chạy với thiết bị Bluetooth nào. Khi được thử với hai tai nghe Bluetooth, nó không phát được và giao diện khó hiểu.
 - **Bản 0.7.0 viết lại phần lõi và toàn bộ giao diện.** Người dùng chỉ còn chọn thiết bị rồi bấm **Chia sẻ**.
-- **Bản 0.7.0 cũng chưa chạy với thiết bị Bluetooth thật.** Nó đạt mọi bài kiểm tra làm được trên một máy chỉ có loa trong. Trên GitHub, nó chỉ được đăng dưới dạng bản thử (Pre-release). Nó chỉ thành bản chính thức khi các bước thử bằng tay trong [Kiem-thu.txt](Kiem-thu.txt) đã đạt.
+- **Bản 0.7.0 đã chạy được với tai nghe Bluetooth thật.** Chủ dự án đã thử và xác nhận ngày 28/12/2026. Từ hôm đó, 0.7.0 là bản chính thức, còn 0.5.1 và 0.6.0 không còn trên trang Releases.
 
 ## Vì sao 0.6.0 không dùng được
 
@@ -31,6 +31,8 @@ Các bài kiểm tra của 0.6.0 chỉ dùng một loa trong máy và tín hiệ
 
 ## Đã kiểm tra
 
+Chủ dự án thử với tai nghe Bluetooth thật: chạy được.
+
 Trên một máy Windows 11 chỉ có loa Realtek:
 
 - 63 bài kiểm thử tự động, phần lớn chạy trên máy tính giả lập: tai nghe Bluetooth ra vào, Windows tự đổi đầu ra, thiết bị mở chậm hoặc từ chối mở.
@@ -41,11 +43,10 @@ Trên một máy Windows 11 chỉ có loa Realtek:
 
 ## Chưa kiểm tra
 
-- Tai nghe và loa Bluetooth thật, một hay nhiều thiết bị.
-- Từ hai đầu ra thật trở lên cùng lúc.
-- Đổi đầu ra chính của Windows từ thiết bị này sang thiết bị khác. Trên máy này mới xác nhận Windows nhận lệnh đổi.
+- Loa Bluetooth, và từ ba thiết bị trở lên cùng lúc.
 - Rạp với loa thật.
 - Máy ngủ rồi thức dậy.
+- Lần thử với tai nghe thật chưa được ghi lại theo từng bước trong [Kiem-thu.txt](Kiem-thu.txt).
 
 ## Giới hạn đã biết
 

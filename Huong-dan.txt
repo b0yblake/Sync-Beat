@@ -2,7 +2,7 @@ SYNCBEAT 0.7.0
 ==============
 
 Nghe cùng một bản nhạc trên nhiều tai nghe hoặc loa Bluetooth.
-Dành cho Windows 11 64-bit. Đây là bản thử nghiệm.
+Dành cho Windows 11 64-bit.
 
 
 CHIA SẺ NHẠC
