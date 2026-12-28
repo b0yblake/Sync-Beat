@@ -1,4 +1,4 @@
-SyncBeat 0.7.0: third-party components that are built into the Windows program.
+SyncBeat 0.8.0: third-party components that are built into the Windows program.
 The unmodified source code of each version is at the URL next to it. A .crate file is a
 gzip tar archive.
 

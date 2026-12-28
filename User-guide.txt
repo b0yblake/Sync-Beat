@@ -1,4 +1,4 @@
-SYNCBEAT 0.7.0
+SYNCBEAT 0.8.0
 ==============
 
 Hear the same music on several Bluetooth headphones or speakers.

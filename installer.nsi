@@ -2,7 +2,7 @@
 Target x86-unicode
 !include "MUI2.nsh"
 !include "LogicLib.nsh"
-!define VERSION "0.7.0"
+!define VERSION "0.8.0"
 !define APPKEY "Software\Microsoft\Windows\CurrentVersion\Uninstall\SyncBeat"
 Name "SyncBeat ${VERSION}"
 OutFile "SyncBeat-Setup-${VERSION}-x64.exe"
