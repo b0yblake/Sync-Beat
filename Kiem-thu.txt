@@ -1,181 +1,114 @@
-SyncBeat 0.6.0 • Kết quả kiểm thử phần mềm
-Ngày 28/12/2026. Windows 11 Home 10.0.26300, một loa Realtek.
-Chưa thử tai nghe hay loa Bluetooth, từ hai đầu ra trở lên, Rạp với ba loa
-thật, chế độ Âm thanh Windows và Đo bằng mic.
+SyncBeat 0.7.0 • Kiểm thử
+=========================
+
+Phần 1 phải làm bằng tay với thiết bị Bluetooth thật. Chưa ai làm phần này.
+Phần 2 là kết quả đã có.
+
+
+PHẦN 1. THỬ BẰNG TAY, TRƯỚC KHI THÀNH BẢN CHÍNH THỨC
+----------------------------------------------------
+
+Để âm lượng nhỏ và chưa đeo tai nghe khi bắt đầu. Ghi tên thiết bị, bước không
+đạt và gửi kèm tệp %LOCALAPPDATA%\SyncBeat\log.txt.
+
+A. Hai tai nghe Bluetooth
+
+[ ] 1. Kết nối cả hai với Windows, rồi mở SyncBeat.
+       Mỗi tai nghe hiện một dòng. Cả hai đã được chọn sẵn.
+[ ] 2. Bấm Chia sẻ, mở nhạc trong trình duyệt.
+       Trong vài giây, cả hai tai nghe có tiếng. Dòng chữ trên nút là
+       "Đang phát trên 2 thiết bị."
+[ ] 3. Nghe 10 phút, rồi mở Âm lượng và đồng bộ.
+       Không nghe ngắt quãng. Số Hụt và Căn lại gần như đứng yên.
+[ ] 4. Kéo âm lượng của từng tai nghe.
+       Chỉ tai nghe đó đổi.
+[ ] 5. Tắt một tai nghe, đợi 10 giây, bật lại. Làm lần lượt với cả hai.
+       Tai nghe còn lại phát tiếp, tiếng không chuyển ra loa của máy.
+       Tai nghe vừa bật tự có tiếng lại.
+[ ] 6. Dừng nhạc 5 phút, rồi phát tiếp.
+       Cả hai có tiếng ngay.
+[ ] 7. Bấm Dừng chia sẻ.
+       Nhạc còn phát ở một tai nghe.
+[ ] 8. Làm lại bước 2 với loa của máy đang là đầu ra chính của Windows.
+       Nhạc chuyển sang hai tai nghe, loa của máy im lặng.
+
+B. Hai loa Bluetooth đặt chung phòng
+
+[ ] 1. Chia sẻ một bài có trống rõ. Đứng giữa hai loa.
+[ ] 2. Nếu nghe như vọng, tăng Bù trễ của loa phát sớm hơn.
+       Có một mức nghe như một tiếng. Ghi lại mức đó.
+[ ] 3. Đóng rồi mở lại SyncBeat, chia sẻ lại.
+       Mức vừa chỉnh vẫn còn và vẫn đúng.
+
+C. Rạp với hai hoặc ba loa
+
+[ ] 1. Mở trang Rạp. Loa trong hình đứng đúng chỗ như ngoài phòng, hoặc kéo được
+       về đúng chỗ.
+[ ] 2. Bấm Bật Rạp, mở phim.
+       Lời thoại ở loa giữa, khớp miệng. Hai loa bên chỉ có tiếng riêng của bên đó.
+[ ] 3. Đổi chỗ hai loa bên khi phim đang chạy.
+       Tiếng đổi bên, không nổ lụp bụp.
+
+D. Tình huống khác
+
+[ ] 1. Cho máy ngủ khi đang chia sẻ, rồi đánh thức.
+       Hai thiết bị tự phát lại sau khi kết nối lại.
+[ ] 2. Mở một cuộc gọi dùng mic của tai nghe khi đang chia sẻ, rồi kết thúc.
+       Tai nghe kia không bị ảnh hưởng. Sau cuộc gọi, tiếng trở lại bình thường.
+
+
+PHẦN 2. KẾT QUẢ ĐÃ CÓ
+---------------------
+
+Ngày 28/12/2026. Windows 11 Home 10.0.26300, chỉ có một loa trong máy (Realtek).
 rustc 1.100.1 (20ddd0171 2026-11-25) / x86_64-pc-windows-msvc / NSIS 3.13
 Biên dịch và đóng gói bằng các lệnh trong README.md.
-GPUI Kit 1.1.0 / GPUI 0.3.0 / 16 compiled DXBC shaders verified in binary.
-Đã cài bằng bộ cài và đối chiếu tệp chạy, hướng dẫn, báo cáo và bản quyền.
+
+SHA-256
+2bd1ef7c04d9dad3a9c63ee76631da4164b32553d204bebde78706cb46fcd7ee  SyncBeat-Setup-0.7.0-x64.exe
+53e3a74f48471412a9663766f2eb967501a716e18e2556000707358bcdac98a3  SyncBeat.exe
+
+cargo test --locked
+63 passed, 0 failed (cinema 12, desk 26, engine 8, mix 6, share 11)
+Trong đó desk và share chạy trên máy tính giả lập, có thiết bị Bluetooth ra vào.
+
+cargo test --locked --test soak -- --ignored --nocapture
+16000 Hz, 350 ppm, 57620160 frames, largest error after a minute 33 us, gaps 0, relocks 0, cushion 30 ms
+44100 Hz, -450 ppm, 158688558 frames, largest error after a minute 33 us, gaps 0, relocks 0, cushion 30 ms
+48000 Hz, 125 ppm, 172821600 frames, largest error after a minute 31 us, gaps 0, relocks 0, cushion 30 ms
+96000 Hz, -180 ppm, 345537792 frames, largest error after a minute 31 us, gaps 0, relocks 0, cushion 30 ms
+4 passed, 0 failed. Mỗi dòng là một giờ nhạc mô phỏng.
+
+cargo test --locked --test device -- --ignored --nocapture --test-threads=1
+Windows nhận chính đầu ra đang dùng làm đầu ra chính sau 6 ms, và từ chối một
+đầu ra không có thật với mã 0x80070490.
+Nghe lại đầu ra của máy: 47990 of 48000 frames per second, gaps 0, relocks 0.
+Cả đường từ nghe lại tới bản sao, 20 giây: gaps 0, relocks 0, cushion 30 ms.
+Cách nghe dự phòng không nghe thấy tiếng của chính SyncBeat.
+3 passed, 0 failed
+
+cargo run --locked, trong thư mục qa
+The window passed: sharing, sliders, keyboard, sizes and film page.
+
+Tệp phát hành trên máy thật
+Cửa sổ hiện sau khoảng 1,6 giây. Khi cửa sổ đang mở và không phát gì:
+1,6 đến 2,3% của một nhân CPU, 49 MB RAM riêng. Mở lần thứ hai thì cửa sổ đang có
+được đưa ra trước. Đóng với mã 0. Tệp không chứa tên tài khoản Windows của máy
+biên dịch và không cần thư viện nào ngoài Windows.
+
+Bộ cài, thao tác trên cửa sổ thật
+Cài đè lên 0.6.0 khi ứng dụng đang mở: ứng dụng tự đóng, cài xong sau 0,7 giây.
+Nút cuối mở SyncBeat. Ba tệp đã cài giống hệt tệp đóng gói.
+Gỡ khi ứng dụng đang mở: không còn thư mục, lối tắt, mục đăng ký hay dữ liệu,
+kể cả dữ liệu mà bản cũ để lại.
+
+
+CÁC BẢN TRƯỚC
+-------------
+
+Kết quả đầy đủ của 0.5.0, 0.5.1 và 0.6.0 nằm trong tệp này ở thẻ v0.6.0 của git.
+Chưa bản nào trong số đó có kết quả đạt với thiết bị Bluetooth.
+
 SHA-256
 66e5cba29b4de19a9e2d9ad998adee3a91fe01877f90157bface978aec7af7d2  SyncBeat-Setup-0.6.0-x64.exe
-199a35f2b89d270c433da7f75a9140c4eef27681827926aa8a104bd2c7da4965  SyncBeat.exe
-
-cargo test --locked --release
-50 passed, 0 failed (cinema 14, engine 9, gates 13, journal 1, panel 4, safety 9)
-
-cargo test --locked --release --test soak -- --ignored --nocapture
-Guard timer 2700 s · peak 0.0099447 · frames processed in 100 ms blocks 27009
-16000 Hz, 350 ppm, 57620160 frames, max filtered error after warmup 33 us, underruns 0, relocks 0
-Guard timer 2700 s · peak 0.0104448 · frames processed in 100 ms blocks 26987
-44100 Hz, -450 ppm, 158688558 frames, max filtered error after warmup 33 us, underruns 0, relocks 0
-Guard timer 2700 s · peak 0.0105758 · frames processed in 100 ms blocks 27003
-48000 Hz, 125 ppm, 172821600 frames, max filtered error after warmup 31 us, underruns 0, relocks 0
-Guard timer 2700 s · peak 0.0105694 · frames processed in 100 ms blocks 26995
-96000 Hz, -180 ppm, 345537792 frames, max filtered error after warmup 31 us, underruns 0, relocks 0
-test one_hour_four_outputs ... ok
-
-cargo run --locked, trong thư mục qa
-30 GPUI layouts, footer bounds, 15 Escape stops, 15 click stops, selection guards and cinema positions passed
-
-Bộ cài, thao tác trên cửa sổ thật
-Cài 0.5.1 rồi cài đè 0.6.0: tệp báo cáo cũ được xóa, phiên bản trong Settings đổi
-thành 0.6.0. Ứng dụng vừa cài mở được, có thẻ Rạp. Gỡ xong không còn tệp, lối tắt
-hay mục đăng ký.
-Lúc đó âm lượng Windows đang tắt, nên 12 lần bấm phát đều bị chặn đúng quy tắc,
-nhật ký ghi volume. Bài --test device trên 0.6.0 cũng bị chặn vì lý do này.
-Bộ cài này chưa phát lượt nào.
-
-Các lượt phát trên loa thật, ngày 27/12/2026, ở commit 386fce1
-Mã nguồn của 0.6.0 chỉ khác commit này ở số phiên bản. Chỉ gửi im lặng.
-cargo test --locked --release --test device -- --ignored: 3 lần, đều ok
-Phát rồi bấm Dừng trên cửa sổ thật, 5 lượt: stopped
-Chương trình khác mở loa khi đang phát: session_change
-Cố ý làm trễ callback đầu tiên của đầu ra
-  0,3 giây và 1,2 giây: 0.5.1 dừng ngay, 0.6.0 chờ rồi phát
-  6,5 giây: 0.6.0 báo thiết bị chưa sẵn sàng sau 5 giây
-Khựng 0,4 giây giữa bài: cả hai bản đều dừng nhóm
-
-Đường âm thanh của Rạp trên loa Realtek, ngày 27/12/2026, tín hiệu thử nhỏ
-Loa giữa và loa bên dùng chung một đầu ra, vì máy chỉ có một loa.
-Loa bên phát sau loa giữa 104 ms, 0 lần hụt đệm
-Mất loa bên hoặc loa giữa (giả lập): mở lại sau khoảng 2 giây, phim không ngắt
-Dừng: 55 đến 84 ms
-
-Bộ lọc trên nhạc thật không chạy lại, vì mã bộ lọc không đổi từ 0.5.1.
-
-=============================================================
-
-SyncBeat 0.5.1 • Kết quả kiểm thử phần mềm
-Ngày 26/12/2026. Windows 11 Home 10.0.26300, một loa Realtek, chỉ gửi im lặng.
-Chưa thử tai nghe Bluetooth, từ hai đầu ra trở lên, chế độ Âm thanh Windows
-và Đo bằng mic.
-rustc 1.100.1 (20ddd0171 2026-11-25) / x86_64-pc-windows-msvc / NSIS 3.13
-Biên dịch và đóng gói bằng các lệnh trong README.md.
-GPUI Kit 1.1.0 / GPUI 0.3.0 / 16 compiled DXBC shaders verified in binary.
-Đã giải nén bộ cài và đối chiếu tệp chạy, hướng dẫn, báo cáo và bản quyền.
-SHA-256
 7f71588750621db440abfd38a600c0cc2f22024514afbd3423cbb9d53066c39c  SyncBeat-Setup-0.5.1-x64.exe
-10465e33ae6283c8397e466404b24fb05966f93c292a6383a268cb215e07d93e  SyncBeat.exe
-
-cargo test --locked --release
-35 passed, 0 failed (engine 9, gates 12, journal 1, panel 4, safety 9)
-
-cargo test --locked --release --test soak -- --ignored --nocapture
-Guard timer 2700 s · peak 0.0099447 · frames processed in 100 ms blocks 27009
-16000 Hz, 350 ppm, 57620160 frames, max filtered error after warmup 33 us, underruns 0, relocks 0
-Guard timer 2700 s · peak 0.0104448 · frames processed in 100 ms blocks 26987
-44100 Hz, -450 ppm, 158688558 frames, max filtered error after warmup 33 us, underruns 0, relocks 0
-Guard timer 2700 s · peak 0.0105758 · frames processed in 100 ms blocks 27003
-48000 Hz, 125 ppm, 172821600 frames, max filtered error after warmup 31 us, underruns 0, relocks 0
-Guard timer 2700 s · peak 0.0105694 · frames processed in 100 ms blocks 26995
-96000 Hz, -180 ppm, 345537792 frames, max filtered error after warmup 31 us, underruns 0, relocks 0
-test one_hour_four_outputs ... ok
-
-cargo test --locked --release --test device -- --ignored
-10 lượt phát rồi dừng và một lượt Thử nhịp trên loa thật
-test sessions_play_stop_and_finish_without_errors ... ok
-
-cargo run --locked, trong thư mục qa
-24 GPUI layouts, footer bounds, 12 Escape stops, 12 click stops and selection guards passed
-
-Bộ cài, thao tác trên cửa sổ thật
-Cài không cần quyền quản trị, có lối tắt ở Start menu và mục gỡ trong Settings.
-Chạy ứng dụng vừa cài với một tệp im lặng, kết quả trong sessions.csv
-Phát rồi bấm Dừng, 5 lượt: stopped
-Chương trình khác mở loa khi đang phát: session_change
-Thử nhịp chạy đủ 10 giây: timer
-Không hụt đệm, không căn lại. Gỡ xong không còn tệp, lối tắt hay mục đăng ký.
-
-Bộ lọc trên nhạc thật từ kho FMA, giải mã ngoại tuyến, không phát ra loa
-60 bài MP3 đầy đủ: 51 bài đến hết, 9 bài bị dừng (overload 5, tone 3, dc 1)
-240 đoạn 30 giây: 230 đoạn đến hết, 10 đoạn bị dừng (overload 7, dc 3)
-
-=============================================================
-
-SyncBeat 0.5.0 • Kết quả kiểm thử phần mềm
-rustc 1.101.0 (4fe83d837 2026-12-22)
-cargo build --locked --profile compact --target x86_64-pc-windows-gnu
-GPUI Kit 1.1.0 / GPUI 0.3.0 / 16 compiled DXBC shaders verified in binary.
-Đã giải nén bộ cài và đối chiếu tệp chạy, hướng dẫn, báo cáo và bản quyền.
-SHA-256
-3bde6d25e50ffa7bb1969ca9e308f6729d04c027d988279e7eec78d3f96e4311  SyncBeat-Setup-0.5.0-x64.exe
-e0f5be143cb9995a509859c28335922b2a2621e22cea1624b8260c1c4b2a748f  SyncBeat.exe
-
-Thử trên Linux, không có thiết bị phát thật
-rustc 1.93.1 (01f6ddf75 2026-02-11)
-cargo test --release --locked
-test decode_small_wav ... ok
-test cannot_apply_negative_loopback_delay ... ok
-test live_silence_does_not_repeat_stale_data ... ok
-test routing ... ok
-test file_group_and_volume ... ok
-test rejects_aliases ... ok
-test independent_consumers_and_reacquisition ... ok
-test mic_detects_offsets_and_refuses_silence ... ok
-test drift_and_jitter ... ok
-test final_check_discards_prefix_for_stop_mute_fault_and_timeout ... ok
-test decoder_uses_held_file_and_serializes_reader ... ok
-test lease_includes_verification_time_and_output_stalls ... ok
-test rolling_power_catches_interrupted_loud_sections ... ok
-test resampler_does_not_hide_invalid_internal_frames ... ok
-test session_allowlist_and_process_reuse ... ok
-test reject_malformed_layout_rate_and_unchecked_channels ... ok
-test quarantine_has_no_initial_leak_on_right_channel ... ok
-test invalid_source_after_playback_mutes_every_pending_output ... ok
-test normal_audio_held_then_released_with_exact_tail ... ok
-test local_tracking_and_rotation ... ok
-test adjustments_cannot_wrap_or_raise_startup_limit ... ok
-test process_usage_respects_time_and_processor_count ... ok
-test idle_has_no_timer_and_playback_is_bounded ... ok
-test approval_and_microphone_are_required ... ok
-test stop_or_disconnect_cuts_output_within_block ... ok
-test invalid_input_stops_the_group ... ok
-test one_loud_channel_is_enough_to_stop ... ok
-test supervision_expires_and_cannot_resume ... ok
-test startup_dc_silence_and_mute ... ok
-test volume_policy_rejects_missing_muted_loud_and_increases ... ok
-test hard_cap_across_sample_rates ... ok
-test measurement_respects_mute_and_works_at_reduced_level ... ok
-test resampling_and_delay_change_cannot_bypass_guard ... ok
-
-cargo test --release --locked --test soak -- --ignored --nocapture
-running 1 test
-test one_hour_four_outputs has been running for over 60 seconds
-Guard timer 2700 s · peak 0.0099447 · frames processed in 100 ms blocks 27009
-16000 Hz, 350 ppm, 57620160 frames, max filtered error after warmup 33 us, underruns 0, relocks 0
-Guard timer 2700 s · peak 0.0104448 · frames processed in 100 ms blocks 26987
-44100 Hz, -450 ppm, 158688558 frames, max filtered error after warmup 33 us, underruns 0, relocks 0
-Guard timer 2700 s · peak 0.0105758 · frames processed in 100 ms blocks 27003
-48000 Hz, 125 ppm, 172821600 frames, max filtered error after warmup 31 us, underruns 0, relocks 0
-Guard timer 2700 s · peak 0.0105694 · frames processed in 100 ms blocks 26995
-96000 Hz, -180 ppm, 345537792 frames, max filtered error after warmup 31 us, underruns 0, relocks 0
-test one_hour_four_outputs ... ok
-
-test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 108.94s
-
-Sáu tệp kiểm tra giải mã ngoại tuyến
-test.aac · 32000 Hz · 20480 frames
-test.flac · 96000 Hz · 57600 frames
-test.m4a · 48000 Hz · 30720 frames
-test.mp3 · 44100 Hz · 27648 frames
-test.ogg · 44100 Hz · 27200 frames
-test.wav · 8000 Hz · 4800 frames
-GPUI TestAppContext, thiết bị giả, không kiểm tra font, GPU hoặc WASAPI thực
-24 GPUI layouts, footer bounds, 12 Escape stops, 12 click stops and selection guards passed
-Mô phỏng âm thanh riêng trên Linux. Không có giao diện. Hai bản chạy đồng thời khi có tải biên dịch.
-0.4 130.609 CPU seconds 7356 KiB max RSS
-0.5 137.617 CPU seconds 7352 KiB max RSS
-CPU giây, chạy xen kẽ mô phỏng 90 giây, 5 lượt và trung vị mỗi bản, khi vẫn đang biên dịch
-04 [5.973, 3.2374, 4.3485, 2.7187, 2.3888] 3.2374
-05 [2.8849, 3.1604, 4.9946, 2.5518, 2.7378] 2.8849
-Chưa chạy trên Windows hoặc tai nghe thật. Không suy ra mức dùng CPU, RAM hoặc GPU của bản Windows từ các phép thử riêng này.
