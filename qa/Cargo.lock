@@ -6699,7 +6699,7 @@ dependencies = [
 
 [[package]]
 name = "syncbeat"
-version = "0.5.1"
+version = "0.6.0"
 dependencies = [
  "cpal",
  "gpui-kit",
@@ -6715,7 +6715,7 @@ dependencies = [
 
 [[package]]
 name = "syncbeat-panel-qa"
-version = "0.5.1"
+version = "0.6.0"
 dependencies = [
  "gpui",
  "syncbeat",

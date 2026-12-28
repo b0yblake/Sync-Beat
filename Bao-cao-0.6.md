@@ -1,15 +1,26 @@
-# SyncBeat 0.5.1 • GPUI Kit, hiệu năng và an toàn âm thanh
+# SyncBeat 0.6.0 • GPUI Kit, hiệu năng và an toàn âm thanh
 
-**Kết luận phát hành** — Chỉ phù hợp thử nghiệm có kiểm soát trên Windows x64. Mới chạy im lặng trên một loa Windows, chưa xác nhận với tai nghe thật. Chưa đủ căn cứ công bố an toàn cho mọi tai nghe hoặc cho thính giác. Không dùng SyncBeat làm lớp bảo vệ duy nhất. Chưa ký số bộ cài và tệp chạy.
+**Kết luận phát hành** — Chỉ phù hợp thử nghiệm có kiểm soát trên Windows x64. Mới chạy trên một loa laptop, chưa xác nhận với tai nghe hay loa Bluetooth thật. Chưa đủ căn cứ công bố an toàn cho mọi tai nghe hoặc cho thính giác. Không dùng SyncBeat làm lớp bảo vệ duy nhất. Chưa ký số bộ cài và tệp chạy.
 
 Ưu tiên **Tệp nhạc** với tệp cục bộ tin cậy. Chế độ này cho phép kiểm tra từng bản âm thanh SyncBeat gửi đi. Ở chế độ **Âm thanh Windows**, trình phát gốc vẫn có đường phát trực tiếp. Bấm Dừng trong SyncBeat chỉ dừng các bản sao. Ứng dụng khác cũng có thể phát trực tiếp đến từng tai nghe. Nếu có âm thanh lạ, tháo tai nghe, dừng cả trình phát gốc và SyncBeat, ngắt kết nối nếu cần. Không cố phát lại để vượt cảnh báo.
 
-## Thay đổi đáng chú ý
+Chế độ **Rạp** chỉ dành cho loa đặt trong phòng. Các giới hạn dành cho tai nghe không áp dụng ở đó, nên không đeo tai nghe khi dùng Rạp.
+
+## Thay đổi trong 0.6.0
+
+Ngày 28/12/2026. Chạy trên một máy Windows 11 với một loa laptop Realtek. Chưa thử tai nghe hay loa Bluetooth, từ hai đầu ra trở lên, chế độ Âm thanh Windows và đo bằng mic.
+
+- **Thiết bị khởi động chậm bị dừng ngay khi bấm phát.** Bản 0.5.1 tính hạn 250 ms ngay sau khi yêu cầu mở đầu ra, gồm cả thời gian thiết bị khởi động. Đầu ra cần lâu hơn, Bluetooth có thể thuộc loại này, sẽ hỏng ở mọi lần phát. Nay SyncBeat chờ tới khi mọi đầu ra nhận dữ liệu đều trong 250 ms rồi mới mở khóa, tối đa 5 giây. Trong lúc chờ, mọi đầu ra im lặng. Sau khi mở khóa, hạn 250 ms áp dụng như trước. Đã thử bằng cách cố ý làm trễ callback từ 0,3 đến 3 giây trên loa Realtek, chỉ gửi im lặng.
+- **Chế độ Rạp cho ba loa.** Windows phát phim thẳng ra loa giữa. SyncBeat nghe lại đầu ra đó qua WASAPI loopback, tách phần tiếng riêng của kênh trái và kênh phải rồi phát ra một loa mỗi bên. Âm thanh không được ghi lại. Nếu SyncBeat dừng, phim vẫn có tiếng ở loa giữa. Đây không phải âm thanh 5.1 thật.
+- **Ranh giới an toàn của Rạp.** Mức khởi đầu 15%, ngưỡng Windows 40%, trần −24 dBFS, bộ lọc tín hiệu và giới hạn 45 phút không áp dụng. Rạp chỉ tăng dần trong 0,4 giây, giảm dần trong 20 ms và giữ đỉnh mẫu dưới khoảng −1 dBFS. SyncBeat chỉ phát ra thiết bị mà người dùng đã xác nhận là loa, nhưng không tự kiểm chứng được. Tai nghe bị xác nhận nhầm có thể phát rất to.
+- **Độ trễ của loa bên.** Đo trên loa Realtek, loa bên phát sau loa giữa khoảng 104 ms, trong đó khoảng 75 ms thuộc về Windows và driver. Độ trễ riêng của loa Bluetooth chưa đo.
+
+## Giao diện và kiến trúc từ 0.5
 
 Bản này dùng [GPUI Kit của Longbridge](https://github.com/longbridge/gpui-kit) 1.1.0 và GPUI 0.3.0. Đích sử dụng là Windows 11 x64 có đồ họa Direct3D 11. Bản phát hành chỉ bật gpui-pre, không kèm gpui-component, gpui-kit-assets, bộ kiểm thử giao diện, webview hay giao diện egui cũ. Đã kiểm tra đồ thị phụ thuộc Windows và đối chiếu 16 shader Direct3D biên dịch từ mã của thư viện với dữ liệu trong tệp chạy.
 
-- Bốn chế độ nằm ở thanh trên. Chọn đầu ra mới hiện phần điều chỉnh của thiết bị đó. Dùng − và + để thay đổi 1 điểm phần trăm hoặc 1 ms. Giữ Shift để đổi 5 điểm hoặc 20 ms. Nút Dừng nằm ngoài vùng cuộn. Esc được bắt ở cấp cửa sổ để vẫn dùng được nếu nút vừa mất tiêu điểm.
-- Việc mở tệp và dò thiết bị không chạy trong callback âm thanh. Mã của bộ đồng bộ, giới hạn, đường thu, phép đo và nhật ký giữ nguyên từng byte so với 0.4. Bộ lọc, giám sát Windows và bộ giải mã đã đổi theo mục dưới đây. Các điều kiện khởi động và xác nhận được kiểm tra trước khi tạo phiên.
+- Năm chế độ nằm ở thanh trên. Chọn đầu ra mới hiện phần điều chỉnh của thiết bị đó. Dùng − và + để thay đổi 1 điểm phần trăm hoặc 1 ms. Giữ Shift để đổi 5 điểm hoặc 20 ms. Nút Dừng nằm ngoài vùng cuộn. Esc được bắt ở cấp cửa sổ để vẫn dùng được nếu nút vừa mất tiêu điểm.
+- Việc mở tệp và dò thiết bị không chạy trong callback âm thanh. Khi chuyển sang 0.5, mã của bộ đồng bộ, giới hạn, đường thu, phép đo và nhật ký giữ nguyên từng byte so với 0.4. Bộ lọc, giám sát Windows và bộ giải mã đã đổi ở 0.5.1, bước khởi động đầu ra đã đổi ở 0.6.0. Các điều kiện khởi động và xác nhận được kiểm tra trước khi tạo phiên.
 - Khi bật **Thông số đồng bộ** trong lúc phát, ứng dụng hiển thị mức dùng CPU và RAM của chính SyncBeat. Chỉ lấy mẫu ở cửa sổ đang hoạt động, tối đa một lần mỗi giây. CPU là chênh lệch tổng thời gian kernel và user chia thời gian thực và số bộ xử lý logic khả dụng. RAM là working set, có thể chứa trang chia sẻ. Giá trị không bao gồm toàn bộ chi phí driver, GPU hoặc dịch vụ âm thanh của Windows. Số liệu tài nguyên chỉ hiện trong giao diện.
 
 ## Sửa lỗi sau khi chạy trên Windows 11
@@ -24,13 +35,15 @@ Bản 0.5.1, ngày 26/12/2026. Chạy trên một máy Windows 11 với loa Real
 
 ## Tần suất cập nhật do SyncBeat yêu cầu
 
-| Trạng thái | Lịch của giao diện 0.5 |
+| Trạng thái | Lịch của giao diện |
 |---|---|
 | Đang chờ, quét xong, không có cấu hình cần lưu | Không đặt hẹn giờ định kỳ |
 | Đang phát, cửa sổ phía trước | Đọc sự kiện mỗi 500 ms, đồng hồ thay đổi theo giây |
 | Đang phát, mở chi tiết | Đọc sự kiện và cập nhật chỉ số tối đa 4 lần mỗi giây |
 | Đang phát nền hoặc thu nhỏ | Kiểm tra mỗi giây, bỏ vẽ định kỳ cho đồng hồ và chỉ số, vẫn xử lý kết thúc phiên |
 | Đang dò thiết bị | Kiểm tra kết quả mỗi 100 ms, kết thúc khi có kết quả |
+| Mở thẻ Rạp, cửa sổ phía trước | Xem có loa mới kết nối hoặc mất kết nối mỗi 2 giây |
+| Rạp đang bật, cửa sổ phía trước | Cập nhật mức tiếng của từng loa mỗi 100 ms |
 | Lưu thay đổi liên tiếp | Gom thay đổi ít nhất 450 ms trước khi ghi |
 
 Bản 0.4 yêu cầu vẽ lại sau 130 ms trong phiên. Các con số trên chỉ mô tả lịch ứng dụng. Phần nền GPUI và Windows vẫn có thể xử lý VSync, tương tác chuột, bàn phím hoặc vẽ lại theo yêu cầu. Kiểm tra an toàn trong luồng âm thanh độc lập với lịch giao diện. Thao tác Dừng đặt cờ ngay khi giao diện nhận lệnh.
@@ -43,8 +56,9 @@ Bản 0.4 yêu cầu vẽ lại sau 130 ms trong phiên. Các con số trên ch�
 | 0.5 GPUI Kit, release | 30.41 |
 | 0.5 GPUI Kit, compact với ThinLTO | 11.56 |
 | 0.5.1 GPUI Kit, compact với ThinLTO, MSVC | 12.40 |
+| 0.6.0 GPUI Kit, compact với ThinLTO, MSVC | 12.91 |
 
-Đã đóng gói cấu hình **compact**, tệp SyncBeat.exe của 0.5.1 có 13003776 byte, của 0.5.0 có 12126208 byte. Đây là đánh đổi về dung lượng. Chưa đo trực tiếp CPU, RAM, tốc độ mở cửa sổ hay GPU trên Windows. Không kết luận bản mới nhẹ hơn trên máy đích. Cả hai cấu hình đều giữ mức tối ưu 3 cho mã ứng dụng, ưu tiên giảm kích thước cho thư viện.
+Đã đóng gói cấu hình **compact**, tệp SyncBeat.exe của 0.6.0 có 13541888 byte, của 0.5.1 có 13003776 byte, của 0.5.0 có 12126208 byte. Đây là đánh đổi về dung lượng. Trên máy thử mới có số đo sơ bộ, mỗi bản một lần khi đang chờ: 0.5.1 dùng khoảng 1,4% một nhân CPU và 81 MB RAM, bản dựng thử của 0.6.0 dùng khoảng 1,8% ở thẻ Rạp và 94 MB. Chưa đo GPU trên Windows. Không kết luận bản mới nhẹ hơn trên máy đích. Cả hai cấu hình đều giữ mức tối ưu 3 cho mã ứng dụng, ưu tiên giảm kích thước cho thư viện.
 
 **Đo riêng bộ xử lý âm thanh trên Linux.** Bài kiểm tra một giờ mô phỏng bốn đầu ra, không chạy giao diện, Bluetooth hoặc WASAPI. Khi chạy đồng thời hai bản cùng lúc máy đang biên dịch, CPU cộng dồn của tiến trình thử 0.4 là 130,609 giây và 0.5 là 137,617 giây. Môi trường có cạnh tranh tài nguyên. Để kiểm tra lại, đã dùng cùng mã mô phỏng với 90 giây dữ liệu cho mỗi lượt, chạy đan xen năm lượt mỗi bản, Rust 1.93.1 và mức tối ưu 3. Trung vị CPU là 3.2374 giây ở 0.4 và 2.8849 giây ở 0.5. Xem các lượt trong Kiem-thu.txt. Không coi kết quả này là mức tải thực của ứng dụng Windows.
 
@@ -56,6 +70,8 @@ SyncBeat kiểm tra dữ liệu âm thanh số trong tiến trình của mình t
 
 ## Các chốt đã triển khai
 
+Bảng này áp dụng cho Tệp nhạc, Âm thanh Windows, Thử nhịp và Đo bằng mic. Rạp có quy tắc riêng, xem mục “Thay đổi trong 0.6.0”.
+
 | Vị trí | Điều kiện và phản ứng | Giới hạn còn lại |
 |---|---|---|
 | Chọn tệp | Mở chỉ đọc từ lúc chọn, giữ cùng đối tượng tệp, trên Windows chỉ chia sẻ quyền đọc. Một bộ giải mã tại mỗi thời điểm cho lựa chọn đó. Bấm Bỏ tệp để giải phóng. | Không xác thực nội dung trước khi chọn. Không cô lập hoàn toàn thư viện giải mã. Quyền chia sẻ phụ thuộc hệ thống tệp. |
@@ -65,7 +81,7 @@ SyncBeat kiểm tra dữ liệu âm thanh số trong tiến trình của mình t
 | Phân tích tín hiệu | Kiểm tra từng kênh sau trộn stereo. Giữ ba cửa sổ khoảng 20 ms, giải phóng cửa sổ cũ nhất khi đạt. Dừng ngay nếu nhận ra cắt đỉnh, năng lượng rất cao, xung đơn mạnh hoặc lệch một chiều lớn. Dừng sau khoảng 1 giây liên tục nếu năng lượng cao, lệch một chiều nhẹ hơn, nhiễu biến thiên nhanh hoặc âm đơn mạnh. | Các quy tắc có thể bỏ sót hoặc báo nhầm. Với quy tắc 1 giây, phần lớn giây đó đã được phát. Đoạn bất thường có thể bắt đầu giữa hai cửa sổ. Không suy ra ý đồ phá hoại từ dạng sóng. |
 | Sau đồng bộ và đổi tần số | Kiểm tra lại từng đầu ra. Lọc thành phần một chiều với tần số cắt danh định 18 Hz, tăng dần trong khoảng 400 ms. Giới hạn đỉnh mẫu và kiểm tra năng lượng theo kênh mạnh hơn. | Giới hạn đặt trước lượng tử hóa, trình trộn, hiệu ứng, codec và phần cứng. Không phải phép đo đỉnh tái tạo liên mẫu. |
 | Âm lượng | Mỗi phiên mở ở tối đa 15% của thanh SyncBeat. Đọc và nhận thông báo mức Windows. Chặn mất trạng thái, mute, mức 0, vượt 40% hoặc tăng từ 5 điểm phần trăm so với mức thấp nhất quan sát trong phiên. Không tự tăng mức Windows. | Mức phần trăm là giá trị điều khiển. Nút riêng, EQ hay bộ khuếch đại ngoài có thể không báo về Windows. |
-| Mất giám sát | Kiểm tra lại sau các khoảng nghỉ 35 ms. Quyền phát hết hạn sau 250 ms tính từ lúc bắt đầu kiểm tra. Theo dõi callback từng đầu ra, lỗi luồng, cờ thời gian lỗi và gián đoạn sau gói đầu, nguồn không tiến triển. | 250 ms là thời hạn nội bộ. Đây không phải giới hạn thời gian âm thanh còn vang ở tai. Callback phần mềm không chứng minh thiết bị có nhận được sóng Bluetooth. |
+| Mất giám sát | Trước khi mở khóa, chờ mọi đầu ra nhận dữ liệu đều trong 250 ms, tối đa 5 giây, tất cả im lặng. Sau đó kiểm tra lại sau các khoảng nghỉ 35 ms. Quyền phát hết hạn sau 250 ms tính từ lúc bắt đầu kiểm tra. Theo dõi callback từng đầu ra, lỗi luồng, cờ thời gian lỗi và gián đoạn sau gói đầu, nguồn không tiến triển. | 250 ms là thời hạn nội bộ. Đây không phải giới hạn thời gian âm thanh còn vang ở tai. Callback phần mềm không chứng minh thiết bị có nhận được sóng Bluetooth. |
 | Ngay trước khi trả bộ đệm | Lỗi đầu tiên khóa phiên chung. Kiểm tra lúc bắt đầu, trong khi tạo mẫu và lúc bàn giao. Khi kiểm tra cuối thất bại, xóa cả phần đã viết trong bộ đệm đó. Tắt tiếng riêng chỉ ảnh hưởng đầu ra tương ứng. | Không thu hồi khối đã giao hoặc ngăn được sự kiện đến ngay sau kiểm tra cuối. Các thiết bị có bộ đệm khác nhau. |
 | Hết phiên | Giới hạn phiên nhạc 45 phút, thử nhịp 10 giây. Đo mic có giới hạn riêng theo số đầu ra. Sau lỗi khóa, phải chủ động mở phiên mới. | Không cộng dồn liều tiếp xúc âm thanh giữa các phiên. Mic chỉ dùng đo chênh lệch thời gian. |
 
@@ -83,10 +99,11 @@ SyncBeat kiểm tra dữ liệu âm thanh số trong tiến trình của mình t
 2. **Máy hoặc trình phát bị kiểm soát.** Một chương trình có thể phát riêng hoặc thay đổi cài đặt hệ thống. Người có quyền sửa ứng dụng, driver, firmware hay nhật ký cũng có thể vô hiệu hóa kiểm tra. Không chạy trên máy nghi bị xâm nhập. Dùng nguồn phần mềm đáng tin cậy, cập nhật Windows và firmware qua nhà sản xuất. Tệp băm chỉ kiểm tra tính toàn vẹn khi nguồn đối chiếu đáng tin.
 3. **Nhiễu vô tuyến hoặc lỗi phần cứng.** Ứng dụng có thể thấy lỗi driver hoặc mất luồng. Không nhận biết đầy đủ nhiễu, mất gói sau mã hóa, âm méo do tai nghe tự phục hồi gói, công suất điện hoặc nhiệt. Nếu có tiếng bất thường, dừng, ngắt kết nối và kiểm tra riêng từng thiết bị.
 4. **Thính giác.** Cùng một mức dBFS có thể tạo mức âm tại tai khác nhau theo độ nhạy, bộ khuếch đại, thiết lập và độ kín. Nguy cơ phụ thuộc cả cường độ và thời gian. Không suy ra dB SPL, dBA hay thời lượng an toàn từ mức 15%, 40%, đỉnh mẫu hoặc đồng hồ 45 phút.
+5. **Tai nghe trong chế độ Rạp.** Rạp phát to hơn các chế độ khác và không có thời hạn phiên. Windows thường đặt tên loa Bluetooth là Headphones, nên SyncBeat không phân biệt chắc chắn được loa với tai nghe và phải dựa vào xác nhận của người dùng. Kiểm tra tên từng thiết bị trước khi xác nhận.
 
 ## Theo dõi và xử lý sự cố
 
-Nút **Nhật ký** mở thư mục %LOCALAPPDATA%\SyncBeat. Sau phiên, sessions.csv lưu mỗi đầu ra một dòng gồm thời điểm kết thúc Unix, chế độ, thời gian, thứ tự đầu ra, số khối 100 ms đã xử lý, mức Windows lần cuối, đỉnh và RMS cực đại, số mẫu bị giới hạn, hụt đệm, số lần căn lại và kết quả. Khi tệp đạt 512 KiB, lần ghi tiếp theo chuyển bản cũ sang previous.csv. Các chỉ số phản ánh quá trình xử lý, có thể bao gồm dữ liệu đã bị bỏ trước khi phát.
+Nút **Nhật ký** mở thư mục %LOCALAPPDATA%\SyncBeat. Sau phiên, sessions.csv lưu mỗi đầu ra một dòng gồm thời điểm kết thúc Unix, chế độ, thời gian, thứ tự đầu ra, số khối 100 ms đã xử lý, mức Windows lần cuối, đỉnh và RMS cực đại, số mẫu bị giới hạn, hụt đệm, số lần căn lại và kết quả. Khi tệp đạt 512 KiB, lần ghi tiếp theo chuyển bản cũ sang previous.csv. Các chỉ số phản ánh quá trình xử lý, có thể bao gồm dữ liệu đã bị bỏ trước khi phát. Rạp được ghi với chế độ cinema và chỉ có số liệu của hai loa bên. Nghe thử trong Rạp không được ghi.
 
 | Kết quả | Cần kiểm tra |
 |---|---|
@@ -97,13 +114,13 @@ Nút **Nhật ký** mở thư mục %LOCALAPPDATA%\SyncBeat. Sau phiên, session
 | watchdog, discontinuity, lost | Kiểm tra tải máy, driver, trạng thái luồng và kết nối. Không quy kết phá hoại từ một mã lỗi. |
 | timer, stopped, complete, blocked_or_error | Hết phiên, người dùng dừng, hoàn tất hoặc lỗi không có mã chi tiết. |
 
-Nhật ký không chứa PID, tên tệp, thiết bị, mẫu âm thanh hay bản ghi mic. levels.json có ID đầu ra và cấu hình cục bộ. Không gửi nhật ký ra ngoài. Không bảo đảm ghi được khi mất điện, ứng dụng sập hoặc ổ đĩa lỗi. Nhật ký có thể bị sửa bởi tài khoản có quyền ghi.
+Nhật ký không chứa PID, tên tệp, thiết bị, mẫu âm thanh hay bản ghi mic. levels.json có ID đầu ra, cấu hình cục bộ, tên và vị trí của các loa dùng trong Rạp. Không gửi nhật ký ra ngoài. Không bảo đảm ghi được khi mất điện, ứng dụng sập hoặc ổ đĩa lỗi. Nhật ký có thể bị sửa bởi tài khoản có quyền ghi.
 
 ## Bằng chứng và điều kiện trước khi dùng rộng rãi
 
-- 35 bài kiểm thử tự động trên máy phát triển, gồm 12 bài trong tests/gates.rs. Kiểm tra kênh lỗi riêng, khóa phiên sau lỗi, thay thế tệp, đổi PID, ngắt khi có lỗi lúc đang tạo bộ đệm, mất giám sát, năng lượng ngắt quãng và âm nhỏ hợp lệ. Nhánh kiểm tra thay đường dẫn chạy trên Linux, nhánh khóa ghi đã chạy trên Windows. Bài tests/device.rs mở phiên thật trên một đầu ra Windows, tắt tiếng ở nút của SyncBeat, và phải gọi riêng.
+- 50 bài kiểm thử tự động trên máy phát triển, gồm 13 bài trong tests/gates.rs và 14 bài cho Rạp trong tests/cinema.rs. Kiểm tra kênh lỗi riêng, khóa phiên sau lỗi, thay thế tệp, đổi PID, ngắt khi có lỗi lúc đang tạo bộ đệm, mất giám sát, năng lượng ngắt quãng và âm nhỏ hợp lệ. Nhánh kiểm tra thay đường dẫn chạy trên Linux, nhánh khóa ghi đã chạy trên Windows. Bài tests/device.rs mở phiên thật trên một đầu ra Windows, tắt tiếng ở nút của SyncBeat, và phải gọi riêng.
 - Một bài riêng mô phỏng một giờ với bốn đầu ra 16, 44,1, 48 và 96 kHz, độ lệch đồng hồ từ −450 đến +350 ppm. Kiểm tra đồng bộ nội bộ, giới hạn và im lặng từ phút 45. Bài này đưa dữ liệu trực tiếp vào Timeline. Các chốt trước Timeline có bài riêng. Không suy ra độ lệch âm học Bluetooth từ số liệu mô phỏng.
-- Giải mã ngoại tuyến sáu tệp ngắn AAC, FLAC, M4A, MP3, Ogg Vorbis, WAV. Thử 24 bố cục với GPUI TestAppContext, kiểm tra vị trí nút dưới cùng, 12 lần dừng bằng chuột và 12 lần bằng Esc với thiết bị giả lập. Bộ thử dùng hệ thống chữ mô phỏng. Chưa xác nhận độ rộng chữ thực, DPI và GPU Windows. Không phát âm qua phần cứng. Bản Windows 0.5.1 được biên dịch, cài, chạy và gỡ thử trên một máy Windows 11. COM và WASAPI mới chạy với một loa Realtek. Chưa thử Bluetooth hoặc mic thực.
+- Giải mã ngoại tuyến sáu tệp ngắn AAC, FLAC, M4A, MP3, Ogg Vorbis, WAV. Thử 30 bố cục với GPUI TestAppContext, kiểm tra vị trí nút dưới cùng, 15 lần dừng bằng chuột, 15 lần bằng Esc và việc chọn, đổi chỗ loa trong Rạp với thiết bị giả lập. Bộ thử dùng hệ thống chữ mô phỏng. Chưa xác nhận độ rộng chữ thực, DPI và GPU Windows. Không phát âm qua phần cứng. Bản Windows 0.6.0 được biên dịch, cài, mở và gỡ thử trên một máy Windows 11. Các lượt phát được chạy trước khi đổi số phiên bản, với cùng mã âm thanh, xem Kiem-thu.txt. COM và WASAPI mới chạy với một loa Realtek. Chưa thử Bluetooth hoặc mic thực.
 - **Điều kiện còn thiếu** — Trên Windows 11 thật, thử đầu ra ảo trước, xác nhận không có bản sao từ ứng dụng lạ. Kiểm tra đổi phiên, thay PID, tăng mức, phát thông báo, khóa màn hình, ngủ và thức, rớt kết nối, thay chế độ thoại, mất dịch vụ âm thanh và đóng đột ngột. Đo độ trễ ngắt tại đầu ra thực. Đánh giá tỷ lệ chặn nhầm và bỏ sót trên kho âm thanh hợp lệ. Kiểm tra độc lập mã và các phụ thuộc, ký bản phát hành.
 - Sau đó dùng thiết bị đo âm học hiệu chuẩn với bộ ghép tai, không dùng người đeo làm đối tượng thử. Bắt đầu ở mức nhỏ bằng dữ liệu hợp lệ. Đo mỗi mẫu tai nghe, từng kênh và tổ hợp nhiều thiết bị, kiểm tra đỉnh và mức tương đương theo thời gian, so với thông số nhà sản xuất. Kiểm tra công suất và nhiệt cần phương tiện đo thích hợp của phòng thử nghiệm hoặc nhà sản xuất. Không đưa tín hiệu lỗi ra tai nghe. Nếu không có kết quả đo, giữ tình trạng chưa xác minh.
 

@@ -1188,7 +1188,7 @@ impl Render for Desk {
             .py(px(14.))
             .child(mark())
             .child(label("SyncBeat", 22., WHITE).font_weight(FontWeight::BOLD))
-            .child(label("0.5.1", 12., 0xa5c1d4))
+            .child(label("0.6.0", 12., 0xa5c1d4))
             .child(div().flex_1())
             .child(button(
                 cx,

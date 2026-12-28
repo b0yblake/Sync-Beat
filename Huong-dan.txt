@@ -1,4 +1,4 @@
-SYNCBEAT 0.5.1 • Windows 11 x64 • Bản thử nghiệm chưa ký số
+SYNCBEAT 0.6.0 • Windows 11 x64 • Bản thử nghiệm chưa ký số
 =============================================================
 
 Giới hạn tín hiệu số không bảo đảm mức âm tại tai hoặc độ bền tai nghe.
@@ -133,6 +133,6 @@ CĂN CHỈNH
 THEO DÕI TẠI MÁY
 
 • Nút Nhật ký mở %LOCALAPPDATA%\SyncBeat. Tệp sessions.csv được ghi sau
-  khi phiên kết thúc. Xem Bao-cao-0.5.md để đọc các trường và giới hạn.
+  khi phiên kết thúc. Xem Bao-cao-0.6.md để đọc các trường và giới hạn.
 • Gỡ ứng dụng từ Settings > Apps. Cấu hình levels.json và lịch sử được
   giữ lại. Có thể xóa các tệp cá nhân này sau khi đã đóng ứng dụng.
