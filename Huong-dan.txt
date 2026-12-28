@@ -1,138 +1,73 @@
-SYNCBEAT 0.6.0 • Windows 11 x64 • Bản thử nghiệm chưa ký số
-=============================================================
+SYNCBEAT 0.7.0
+==============
 
-Giới hạn tín hiệu số không bảo đảm mức âm tại tai hoặc độ bền tai nghe.
-Mới chạy thử im lặng trên một loa Windows, chưa thử tai nghe
-hay loa Bluetooth.
-Hãy đóng bản SyncBeat cũ trước khi bắt đầu. Không chạy đồng thời nhiều bản.
+Nghe cùng một bản nhạc trên nhiều tai nghe hoặc loa Bluetooth.
+Dành cho Windows 11 64-bit. Đây là bản thử nghiệm.
 
-GIAO DIỆN GPUI KIT
 
-• Cần đồ họa tương thích Direct3D 11 và trình điều khiển hoạt động.
-  Ghép đôi trong Bluetooth Windows. Bấm Làm mới để quét lại thủ công.
-• Dùng Chọn ở từng thiết bị để mở điều khiển. Nút − và + điều chỉnh
-  1 điểm phần trăm âm lượng hoặc 1 ms bù trễ. Giữ Shift để đổi 5 điểm
-  phần trăm hoặc 20 ms. Nút Tắt tiếng áp dụng riêng cho đầu ra đó.
-• Các nút ‹ và › chuyển nguồn hoặc mic. Xác nhận chia sẻ sau khi đã
-  chọn các đầu ra. Dùng Tab, Shift + Tab để chuyển giữa các điều khiển.
-  Dừng luôn nằm ở thanh dưới. Phím Esc tác dụng khi cửa sổ đang có tiêu điểm.
-• Thông số đồng bộ hiển thị độ lệch, số lần hụt và mức tín hiệu khi phát.
-  Trong lúc phát, giữ cửa sổ đang hoạt động và mở phần này để xem CPU
-  và RAM của tiến trình SyncBeat. Chờ ít nhất hai lần lấy mẫu cho CPU.
-  CPU được tính theo số bộ xử lý logic khả dụng. RAM là working set.
-  Đóng chi tiết khi không cần. Bảng không đo GPU, driver hay các tiến
-  trình hệ thống khác. Chỉ số này không ghi vào nhật ký phiên.
+CHIA SẺ NHẠC
 
-BẮT ĐẦU VỚI TỆP NHẠC
+1. Kết nối các tai nghe hoặc loa với Windows như bình thường.
+2. Mở SyncBeat. Các thiết bị tự hiện ra. Bấm để chọn từ hai thiết bị
+   trở lên. Nếu có đúng hai thiết bị Bluetooth, cả hai đã được chọn sẵn.
+3. Bấm Chia sẻ, rồi mở nhạc ở ứng dụng bạn vẫn dùng.
 
-1. Chạy bộ cài rồi mở SyncBeat từ Start menu. Không cần cài Rust. Đóng
-   những ứng dụng đang phát âm thanh.
-2. Tháo tai nghe. Ghép đôi và kết nối bằng Bluetooth Windows. Đặt âm lượng
-   phần cứng và âm lượng Windows của từng thiết bị ở mức thấp. Nếu thiết bị
-   có giới hạn âm lượng riêng, hãy bật tính năng này. Tắt hiệu ứng khuếch đại.
-3. Bấm Làm mới, chọn Tệp nhạc, chọn một tệp âm thanh cục bộ và đánh dấu đầu
-   ra mong muốn. Kiểm tra cả danh sách để tránh phát nhầm ra loa. Hỗ trợ
-   MP3, WAV, FLAC, Ogg Vorbis và một số tệp AAC/M4A.
-4. Thử từng thiết bị khi chưa đeo. Ngắt ngay nếu có tiếng bất thường. Chỉ
-   khi đã kiểm tra mới ghép nhiều đầu ra. Âm lượng SyncBeat khởi đầu
-   không quá 15% của dải đã giảm mức. Tăng từ từ nếu cần. Không bù tiếng
-   nhỏ bằng cách tăng đột ngột mức khuếch đại bên ngoài.
-5. Nhấn Esc khi cửa sổ đang có tiêu điểm hoặc bấm Dừng. Âm thanh đã gửi
-   vào bộ đệm Windows và Bluetooth vẫn có thể vang thêm một lúc.
+Nghe xong, bấm Dừng chia sẻ. Nhạc vẫn phát tiếp ở một thiết bị.
 
-GIỚI HẠN VÀ CÁCH XỬ LÝ KHI BỊ CHẶN
+Đang phát vẫn có thể bấm vào một thiết bị để thêm hoặc bớt. Thiết bị
+mất kết nối sẽ tự phát lại khi kết nối lại.
 
-• Mức 40% Windows là ngưỡng chặn phần mềm, không phải mức nghe khuyến nghị.
-  SyncBeat chỉ đọc, không thay đổi âm lượng Windows. Nếu không đọc được,
-  thiết bị đang tắt tiếng, trên 40%, lỗi luồng hoặc tăng từ 5 điểm phần
-  trăm so với mức thấp nhất quan sát trong phiên, SyncBeat chặn hoặc dừng.
-  Khi thông báo ghi số thiết bị, nguồn Windows được tính đầu tiên nếu có,
-  sau đó đến các đầu ra được chọn từ trên xuống.
-• Tai nghe Bluetooth có thể cần vài giây để sẵn sàng. SyncBeat chờ mọi
-  đầu ra đã chọn, tối đa 5 giây, rồi mới phát. Trong lúc chờ không có
-  tiếng. Nếu báo chưa sẵn sàng, kết nối lại thiết bị có số trong thông
-  báo, bấm Làm mới rồi chọn lại.
-• Khi bị chặn, dừng nguồn nhạc bên ngoài trước. Tháo tai nghe, kiểm tra
-  mức âm và trạng thái thiết bị. Đừng tăng âm lượng để vượt cảnh báo.
-  Nếu thiết bị không báo mức Windows, bản này không hỗ trợ phát qua nó.
-• Sau lỗi kết nối, không tự phát lại. Bấm Làm mới và chọn lại thủ công.
-  Giới hạn 45 phút áp dụng mỗi phiên nhạc. Phiên khác không tự bắt đầu.
-  Khoảng nghỉ này không phải cách tính liều phơi nhiễm tiếng ồn.
-• Chọn tệp cục bộ đáng tin cậy. SyncBeat giữ tệp ở chế độ chỉ đọc từ lúc
-  chọn. Dùng Bỏ tệp để giải phóng tệp khi đã dừng. Không thử bằng âm lớn,
-  nhiễu, tệp đáng ngờ hoặc các bài kiểm tra sức chịu đựng của tai nghe.
-• Nếu có tiếng lạ, tháo tai nghe, dừng nguồn bên ngoài và SyncBeat,
-  kiểm tra các thiết bị đang ghép đôi và tắt tai nghe nếu cần. Không
-  khởi động lại để cố vượt chốt. Nếu nghi máy bị can thiệp, ngắt thiết bị
-  và chỉ thử lại khi máy và nguồn phát đã được kiểm tra.
+Có thể thu nhỏ cửa sổ khi đang phát. Đóng cửa sổ thì chia sẻ cũng dừng.
 
-CHIA SẺ TỪ MỘT ỨNG DỤNG WINDOWS
 
-1. Hạ trước âm lượng của mọi thiết bị và tháo tai nghe. Đóng các nguồn âm
-   khác. Dùng một trình phát tin cậy trên đầu ra chính, phát ở mức rất thấp.
-   Âm thanh này đi trực tiếp qua Windows, ngoài giới hạn của SyncBeat.
-2. Bấm Làm mới. Chọn Âm thanh Windows và đúng Nguồn. Chọn các đầu ra phụ
-   đang rảnh trước khi bấm Cho phép chia sẻ. Kiểm tra tên ứng dụng
-   và PID. Bấm Chia sẻ. Khi thay đổi lựa chọn cần xác nhận lại.
-3. Tất cả âm của tiến trình đó và các tiến trình con đều có thể được
-   chuyển tiếp. Tránh trình duyệt nhiều thẻ, ứng dụng liên lạc và quảng cáo.
-   Chế độ này không thu toàn bộ âm thanh máy. Nếu có nhiều phiên khác nhau,
-   không xác định được nguồn hoặc Windows thiếu hỗ trợ, dùng Tệp nhạc.
-4. Một phiên âm thanh mới trên đầu ra được giám sát có thể dừng cả nhóm,
-   kể cả khi phiên mới chưa phát tiếng. Việc tạm dừng, thay đổi tiến trình
-   hoặc thiết bị cũng có thể dừng chia sẻ. Không tự nối lại sau khi khóa.
-5. Khi dừng phải dừng cả trình phát gốc. Windows hoặc ứng dụng khác vẫn có
-   thể phát riêng, kể cả khi SyncBeat đã tắt. Windows có thể đổi sang loa.
+XEM PHIM VỚI HAI HOẶC BA LOA
 
-CHẾ ĐỘ RẠP CHO BA LOA
+1. Kết nối các loa với Windows, rồi mở trang Rạp.
+2. Loa tự vào chỗ trong hình. Hình nhìn từ sau ghế về phía màn hình.
+   Bấm vào một loa để đổi loa khác, hoặc kéo loa sang chỗ khác.
+3. Bấm Bật Rạp, rồi mở phim.
 
-Dùng cho loa đặt trong phòng, không dùng cho tai nghe. Windows phát phim thẳng
-ra loa giữa. SyncBeat nghe đầu ra đó rồi chỉ đưa sang hai loa bên phần tiếng
-riêng của bên trái hoặc bên phải. Lời thoại ở lại loa giữa.
+Lời thoại nằm ở loa giữa. Hai loa bên chỉ phát phần tiếng riêng của
+từng bên, nên im lặng ở những đoạn chỉ có lời thoại. Đây là hiệu ứng
+tách ra từ phim hai kênh, không phải âm thanh 5.1 thật.
 
-1. Kết nối các loa trong Bluetooth Windows rồi mở Rạp. Loa tự hiện trong
-   hình, không cần bấm Làm mới. Nếu chỉ có hai loa, để trống một bên.
-2. Hình nhìn từ sau ghế, hướng về màn hình. Bấm vào một vị trí để chọn loa.
-   Kéo loa sang vị trí khác hoặc bấm Đổi trái ↔ phải để hoán vị.
-3. Loa giữa phải là đầu ra của Windows. Nếu thẻ Giữa báo chữ đỏ, bấm Mở cài
-   đặt âm thanh và chọn loa giữa. Windows hay tự đổi khi có loa mới kết nối.
-4. Xác nhận đều là loa. Bấm Nghe thử ở từng thẻ để biết loa nào đang ở đâu.
-5. Bấm Bật Rạp rồi mở phim. Chỉnh loa giữa bằng âm lượng Windows, loa bên
-   bằng nút − và + trong SyncBeat. Bắt đầu ở mức nhỏ rồi tăng dần.
-6. Xem xong, bấm Dừng hoặc Esc. Chỉ hai loa bên tắt, phim vẫn phát ở giữa.
 
-• Không đeo tai nghe trong chế độ này. Mức khởi đầu 15%, ngưỡng Windows 40%,
-  bộ lọc tín hiệu và giới hạn 45 phút không áp dụng cho loa trong Rạp.
-• Loa bên phát sau loa giữa khoảng 0,1 giây, cộng hoặc trừ độ trễ riêng của
-  từng loa Bluetooth. Nếu tiếng bên đến sớm, tăng Bù trễ. Nếu tiếng bên nghe
-  như vọng lại, giảm âm lượng bên hoặc thử đặt loa khác ở giữa.
-• Phim mono và đoạn chỉ có lời thoại không có tiếng ở hai bên. Đây là hiệu
-  ứng tách từ phim hai kênh, không phải âm thanh 5.1 thật.
-• Mọi tiếng Windows phát ra loa giữa đều được tính là phim, kể cả thông báo.
-  Nếu đang có tiếng mà SyncBeat vẫn chờ tiếng phim, hãy xem lại đầu ra của
-  Windows. Một số ứng dụng phim có bản quyền cũng có thể chặn việc nghe này.
-• Khi một loa mất kết nối, các loa khác vẫn phát và SyncBeat tự nối lại khi
-  loa trở lại. Rạp tự tắt sau 30 phút không có tiếng phim.
+CHỈNH THÊM, KHI CẦN
 
-CĂN CHỈNH
+Bấm Âm lượng và đồng bộ ở phía dưới cửa sổ.
 
-• Tháo tất cả tai nghe trước cả Thử nhịp và Đo bằng mic. Xác nhận đã tháo
-  trong giao diện. Thử nhịp tự dừng sau 10 giây. Tăng Bù trễ (0–600 ms)
-  cho thiết bị phát sớm. Căn lại đặt lại vị trí đọc.
-• Đo bằng mic dùng mic laptop hoặc USB. Đặt các đầu ra gần mic, cách đều.
-  Giảm tiếng ồn, chọn ít nhất hai đầu ra không bị tắt tiếng, rồi bấm đo.
-  Mỗi đầu ra phát hai xung ngắn. Mic chỉ thu vào bộ nhớ khi đo. Nếu tín hiệu
-  quá yếu, chỉnh vị trí mic hoặc bù thủ công, không tăng âm lượng để ép đo.
-  Kết quả là độ trễ tương đối, không phải phép đo mức âm tại tai.
-• Áp dụng kết quả cho Tệp nhạc và thử nhịp hoặc Windows. Với Windows, chọn
-  đúng thiết bị nguồn được gợi ý trong cài đặt Windows. Đệm mặc định 60 ms.
-  Khâu kiểm tra giữ thêm khoảng 40–60 ms dữ liệu trước khi chia sẻ.
-  Nếu bản sao đến muộn ở mức bù 0 ms, ưu tiên chế độ Tệp nhạc. Sau khi
-  thay đổi nguồn, đệm, codec hoặc chế độ đàm thoại nên kiểm tra lại.
+• Âm lượng là âm lượng Windows của thiết bị đó.
+• Bù trễ dùng khi các loa đặt chung phòng và nghe như bị vọng. Tăng bù
+  trễ của loa phát sớm hơn, đến khi hết vọng. Mỗi người đeo một tai nghe
+  thì không cần chỉnh.
 
-THEO DÕI TẠI MÁY
 
-• Nút Nhật ký mở %LOCALAPPDATA%\SyncBeat. Tệp sessions.csv được ghi sau
-  khi phiên kết thúc. Xem Bao-cao-0.6.md để đọc các trường và giới hạn.
-• Gỡ ứng dụng từ Settings > Apps. Cấu hình levels.json và lịch sử được
-  giữ lại. Có thể xóa các tệp cá nhân này sau khi đã đóng ứng dụng.
+KHI CÓ TRỤC TRẶC
+
+Dòng chữ ngay trên nút lớn cho biết điều gì đang xảy ra.
+
+• Không thấy tai nghe trong danh sách: mở cài đặt Bluetooth của Windows
+  và kiểm tra tai nghe đang ở trạng thái đã kết nối.
+• Một thiết bị đang tắt tiếng: bấm Bật tiếng.
+• Ứng dụng đang phát không cho chia sẻ tiếng: thường gặp với phim có bản
+  quyền. Hãy thử ứng dụng hoặc trình duyệt khác.
+• Tiếng trong tai nghe bỗng rè và nhỏ: có ứng dụng đang dùng mic của tai
+  nghe. Đóng ứng dụng đó hoặc chọn mic khác.
+• Tiếng ngắt quãng khi dùng nhiều thiết bị Bluetooth: đặt thiết bị gần máy
+  hơn, hoặc tắt bớt thiết bị Bluetooth khác. Sóng Bluetooth của máy có hạn.
+• Vẫn không được: gửi tệp log.txt khi báo lỗi. Dán dòng sau vào thanh địa
+  chỉ của File Explorer để mở thư mục chứa tệp:
+  %LOCALAPPDATA%\SyncBeat
+  Tệp này không ghi tên thiết bị hay tên bài hát.
+
+
+NÊN BIẾT
+
+• Để âm lượng nhỏ trước khi đeo tai nghe. SyncBeat không giới hạn âm lượng.
+  Khi dùng một thiết bị lần đầu mà âm lượng đang trên 50%, SyncBeat hạ
+  xuống 50%, trừ thiết bị Windows đang phát sẵn.
+• Khi cần, SyncBeat đổi thiết bị phát chính của Windows. Dừng chia sẻ thì
+  Windows vẫn phát ra thiết bị đó.
+• SyncBeat tự dừng sau 30 phút không có tiếng.
+• SyncBeat không ghi âm và không gửi gì qua mạng.
+• Muốn gỡ, mở Settings > Apps của Windows.
