@@ -1,3 +1,60 @@
+SyncBeat 0.6.0 • Kết quả kiểm thử phần mềm
+Ngày 28/12/2026. Windows 11 Home 10.0.26300, một loa Realtek.
+Chưa thử tai nghe hay loa Bluetooth, từ hai đầu ra trở lên, Rạp với ba loa
+thật, chế độ Âm thanh Windows và Đo bằng mic.
+rustc 1.100.1 (20ddd0171 2026-11-25) / x86_64-pc-windows-msvc / NSIS 3.13
+Biên dịch và đóng gói bằng các lệnh trong README.md.
+GPUI Kit 1.1.0 / GPUI 0.3.0 / 16 compiled DXBC shaders verified in binary.
+Đã cài bằng bộ cài và đối chiếu tệp chạy, hướng dẫn, báo cáo và bản quyền.
+SHA-256
+66e5cba29b4de19a9e2d9ad998adee3a91fe01877f90157bface978aec7af7d2  SyncBeat-Setup-0.6.0-x64.exe
+199a35f2b89d270c433da7f75a9140c4eef27681827926aa8a104bd2c7da4965  SyncBeat.exe
+
+cargo test --locked --release
+50 passed, 0 failed (cinema 14, engine 9, gates 13, journal 1, panel 4, safety 9)
+
+cargo test --locked --release --test soak -- --ignored --nocapture
+Guard timer 2700 s · peak 0.0099447 · frames processed in 100 ms blocks 27009
+16000 Hz, 350 ppm, 57620160 frames, max filtered error after warmup 33 us, underruns 0, relocks 0
+Guard timer 2700 s · peak 0.0104448 · frames processed in 100 ms blocks 26987
+44100 Hz, -450 ppm, 158688558 frames, max filtered error after warmup 33 us, underruns 0, relocks 0
+Guard timer 2700 s · peak 0.0105758 · frames processed in 100 ms blocks 27003
+48000 Hz, 125 ppm, 172821600 frames, max filtered error after warmup 31 us, underruns 0, relocks 0
+Guard timer 2700 s · peak 0.0105694 · frames processed in 100 ms blocks 26995
+96000 Hz, -180 ppm, 345537792 frames, max filtered error after warmup 31 us, underruns 0, relocks 0
+test one_hour_four_outputs ... ok
+
+cargo run --locked, trong thư mục qa
+30 GPUI layouts, footer bounds, 15 Escape stops, 15 click stops, selection guards and cinema positions passed
+
+Bộ cài, thao tác trên cửa sổ thật
+Cài 0.5.1 rồi cài đè 0.6.0: tệp báo cáo cũ được xóa, phiên bản trong Settings đổi
+thành 0.6.0. Ứng dụng vừa cài mở được, có thẻ Rạp. Gỡ xong không còn tệp, lối tắt
+hay mục đăng ký.
+Lúc đó âm lượng Windows đang tắt, nên 12 lần bấm phát đều bị chặn đúng quy tắc,
+nhật ký ghi volume. Bài --test device trên 0.6.0 cũng bị chặn vì lý do này.
+Bộ cài này chưa phát lượt nào.
+
+Các lượt phát trên loa thật, ngày 27/12/2026, ở commit 386fce1
+Mã nguồn của 0.6.0 chỉ khác commit này ở số phiên bản. Chỉ gửi im lặng.
+cargo test --locked --release --test device -- --ignored: 3 lần, đều ok
+Phát rồi bấm Dừng trên cửa sổ thật, 5 lượt: stopped
+Chương trình khác mở loa khi đang phát: session_change
+Cố ý làm trễ callback đầu tiên của đầu ra
+  0,3 giây và 1,2 giây: 0.5.1 dừng ngay, 0.6.0 chờ rồi phát
+  6,5 giây: 0.6.0 báo thiết bị chưa sẵn sàng sau 5 giây
+Khựng 0,4 giây giữa bài: cả hai bản đều dừng nhóm
+
+Đường âm thanh của Rạp trên loa Realtek, ngày 27/12/2026, tín hiệu thử nhỏ
+Loa giữa và loa bên dùng chung một đầu ra, vì máy chỉ có một loa.
+Loa bên phát sau loa giữa 104 ms, 0 lần hụt đệm
+Mất loa bên hoặc loa giữa (giả lập): mở lại sau khoảng 2 giây, phim không ngắt
+Dừng: 55 đến 84 ms
+
+Bộ lọc trên nhạc thật không chạy lại, vì mã bộ lọc không đổi từ 0.5.1.
+
+=============================================================
+
 SyncBeat 0.5.1 • Kết quả kiểm thử phần mềm
 Ngày 26/12/2026. Windows 11 Home 10.0.26300, một loa Realtek, chỉ gửi im lặng.
 Chưa thử tai nghe Bluetooth, từ hai đầu ra trở lên, chế độ Âm thanh Windows
