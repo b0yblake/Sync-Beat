@@ -42,6 +42,12 @@ Bấm Âm lượng và đồng bộ ở phía dưới cửa sổ.
   thì không cần chỉnh.
 
 
+NGÔN NGỮ
+
+SyncBeat có tiếng Việt và tiếng Anh. Bấm vào tên ngôn ngữ còn lại ở góc
+trên bên phải cửa sổ để đổi.
+
+
 KHI CÓ TRỤC TRẶC
 
 Dòng chữ ngay trên nút lớn cho biết điều gì đang xảy ra.

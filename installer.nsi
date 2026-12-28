@@ -20,18 +20,28 @@ VIAddVersionKey "LegalCopyright" "SyncBeat 2026"
 !define MUI_UNICON "assets\syncbeat.ico"
 !define MUI_WELCOMEFINISHPAGE_BITMAP "assets\setup.bmp"
 !define MUI_WELCOMEPAGE_TITLE "SyncBeat ${VERSION}"
-!define MUI_WELCOMEPAGE_TEXT "Nghe cùng một bản nhạc trên nhiều tai nghe hoặc loa Bluetooth.$\r$\n$\r$\nBấm Cài đặt để bắt đầu. Nếu SyncBeat đang mở, bộ cài sẽ tự đóng ứng dụng."
-!define MUI_FINISHPAGE_TITLE "Đã cài xong"
-!define MUI_FINISHPAGE_TEXT "Kết nối các tai nghe hoặc loa với Windows, rồi mở SyncBeat."
+!define MUI_WELCOMEPAGE_TEXT "$(Welcome)"
+!define MUI_FINISHPAGE_TITLE "$(Done)"
+!define MUI_FINISHPAGE_TEXT "$(Next)"
 !define MUI_FINISHPAGE_RUN "$INSTDIR\SyncBeat.exe"
-!define MUI_FINISHPAGE_RUN_TEXT "Mở SyncBeat ngay"
+!define MUI_FINISHPAGE_RUN_TEXT "$(Open)"
 !define MUI_FINISHPAGE_NOREBOOTSUPPORT
 !insertmacro MUI_PAGE_WELCOME
 !insertmacro MUI_PAGE_INSTFILES
 !insertmacro MUI_PAGE_FINISH
 !insertmacro MUI_UNPAGE_CONFIRM
 !insertmacro MUI_UNPAGE_INSTFILES
+; The language of Windows. If it is neither of the two, the first one here.
+!insertmacro MUI_LANGUAGE "English"
 !insertmacro MUI_LANGUAGE "Vietnamese"
+LangString Welcome ${LANG_ENGLISH} "Hear the same music on several Bluetooth headphones or speakers.$\r$\n$\r$\nClick Install to start. If SyncBeat is open, it will be closed for you."
+LangString Welcome ${LANG_VIETNAMESE} "Nghe cùng một bản nhạc trên nhiều tai nghe hoặc loa Bluetooth.$\r$\n$\r$\nBấm Cài đặt để bắt đầu. Nếu SyncBeat đang mở, bộ cài sẽ tự đóng ứng dụng."
+LangString Done ${LANG_ENGLISH} "SyncBeat is installed"
+LangString Done ${LANG_VIETNAMESE} "Đã cài xong"
+LangString Next ${LANG_ENGLISH} "Connect your headphones or speakers to Windows, then open SyncBeat."
+LangString Next ${LANG_VIETNAMESE} "Kết nối các tai nghe hoặc loa với Windows, rồi mở SyncBeat."
+LangString Open ${LANG_ENGLISH} "Open SyncBeat now"
+LangString Open ${LANG_VIETNAMESE} "Mở SyncBeat ngay"
 
 ; Windows keeps the file of a running program locked. So a running SyncBeat is closed the
 ; way its user would do it, and gets a moment to fade out.
@@ -55,6 +65,7 @@ Section
   SetOutPath "$INSTDIR"
   !insertmacro CloseApp
   File "SyncBeat.exe"
+  File "User-guide.txt"
   File "Huong-dan.txt"
   File "THIRD-PARTY.txt"
   ; Left by older versions.
@@ -74,6 +85,7 @@ Section "Uninstall"
   SetShellVarContext current
   !insertmacro CloseApp
   Delete "$SMPROGRAMS\SyncBeat.lnk"
+  Delete "$INSTDIR\User-guide.txt"
   Delete "$INSTDIR\Huong-dan.txt"
   Delete "$INSTDIR\THIRD-PARTY.txt"
   Delete "$INSTDIR\Uninstall.exe"

@@ -1,0 +1,84 @@
+SYNCBEAT 0.7.0
+==============
+
+Hear the same music on several Bluetooth headphones or speakers.
+For Windows 11, 64-bit.
+
+
+SHARE THE SOUND
+
+1. Connect your headphones or speakers to Windows as usual.
+2. Open SyncBeat. Your devices appear by themselves. Click to select two
+   or more. If exactly two Bluetooth devices are connected, both are
+   already selected.
+3. Press Share, then play something in the app you always use.
+
+When you are done, press Stop sharing. The sound keeps playing on one
+device.
+
+While it plays, you can still click a device to add or remove it. A device
+that has lost its connection plays again after it reconnects.
+
+You can minimize the window while it plays. Closing the window also stops
+sharing.
+
+
+WATCH A FILM WITH TWO OR THREE SPEAKERS
+
+1. Connect the speakers to Windows, then open the Cinema page.
+2. The speakers take their places in the picture. It shows the room from
+   behind your seat, looking at the screen. Click a speaker to choose
+   another one, or drag it to a different place.
+3. Press Start cinema, then play your film.
+
+Voices stay in the center speaker. Each side speaker plays only what
+belongs to its side, so it is silent while people just talk. The effect is
+made from an ordinary stereo film. It is not real 5.1 surround sound.
+
+
+FINE TUNING, WHEN YOU NEED IT
+
+Click Volume and sync near the bottom of the window.
+
+• Volume is the Windows volume of that device.
+• Delay helps when speakers in one room sound like an echo. Raise the delay
+  of the speaker that plays too early until the echo is gone. When everybody
+  wears headphones, there is nothing to adjust.
+
+
+LANGUAGE
+
+SyncBeat speaks English and Vietnamese. Click the name of the other
+language in the upper right corner of the window to change over.
+
+
+WHEN SOMETHING GOES WRONG
+
+The line above the large button says what is going on.
+
+• Your headphones are not in the list: open the Bluetooth settings of
+  Windows and check that they are connected.
+• A device is muted: press Unmute.
+• The app that is playing does not allow sharing: this is common with
+  copy-protected films. Try another app or browser.
+• The sound in the headphones suddenly turns thin and quiet: an app is using
+  their microphone. Close that app, or choose another microphone in it.
+• The sound stutters with several Bluetooth devices: move them closer to the
+  PC, or disconnect other Bluetooth devices. The Bluetooth radio of a PC can
+  only carry so much.
+• Still stuck: send the file log.txt with your report. To open its folder,
+  paste this line into the address bar of File Explorer:
+  %LOCALAPPDATA%\SyncBeat
+  The file contains no device names and no song titles.
+
+
+GOOD TO KNOW
+
+• Turn the volume down before you put your headphones on. SyncBeat does not
+  limit it. A device that you use for the first time is turned down to 50%
+  if it was louder, unless Windows was already playing on it.
+• If needed, SyncBeat changes the main output of Windows. After you stop,
+  Windows keeps playing on that device.
+• SyncBeat stops by itself after 30 minutes without sound.
+• SyncBeat does not record anything and sends nothing over the network.
+• To uninstall, open Settings > Apps in Windows.
