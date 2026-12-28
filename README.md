@@ -37,11 +37,13 @@ SyncBeat plays to both. Select your devices, press one button, and play somethin
 
 You need a PC with Windows 11 (Intel or AMD, 64-bit).
 
-1. **Install.** Download `SyncBeat-Setup-0.7.0-x64.exe` from the [latest release](https://github.com/b0yblake/Sync-Beat/releases/latest) and open it.
+1. **Install.** Download `SyncBeat-Setup-0.8.0-x64.exe` from the [latest release](https://github.com/b0yblake/Sync-Beat/releases/latest) and open it.
 2. **Connect.** Connect your headphones or speakers in the Bluetooth settings of Windows.
-3. **Share.** Open SyncBeat, select at least two devices and press **Chia sẻ** (Share). Then play something.
+3. **Share.** Open SyncBeat, select at least two devices and press **Share**. Then play something.
 
-While it plays, you can minimize the window, or click a device to add or remove it. To finish, press **Dừng chia sẻ** (Stop sharing) or close the window. The music keeps playing on one device.
+While it plays, you can minimize the window, or click a device to add or remove it. To finish, press **Stop sharing** or close the window. The music keeps playing on one device.
+
+SyncBeat speaks English and Vietnamese. To switch, click the name of the other language in the upper right corner.
 
 > [!WARNING]
 > **Turn the volume down before you put your headphones on.** SyncBeat does not limit it.
@@ -60,24 +62,13 @@ While it plays, you can minimize the window, or click a device to add or remove 
 
 <sub>Taken with simulated devices.</sub>
 
-**The app speaks Vietnamese only for now.** Here is what the labels mean:
-
-| In the app | In English |
-|---|---|
-| **Chia sẻ**, **Dừng chia sẻ** | Share, Stop sharing |
-| **Rạp**, **Bật Rạp**, **Tắt Rạp** | Cinema mode, Turn on, Turn off |
-| **Âm lượng và đồng bộ** | Volume and sync (opens the sliders) |
-| **Âm lượng**, **Bù trễ** | Volume, Delay |
-| **Kết nối thêm thiết bị Bluetooth** | Connect another Bluetooth device |
-| **Bật tiếng** | Unmute |
-
 <a id="cinema"></a>
 
 ## Cinema mode
 
-Do you have two or three Bluetooth speakers? The **Rạp** page places them around your screen.
+Do you have two or three Bluetooth speakers? The **Cinema** page places them around your screen.
 
-Voices stay in the center speaker. Each side speaker plays only what belongs to its side, so it stays quiet while people just talk. Click a speaker in the picture to change it, or drag it to another place, then press **Bật Rạp** and start your film.
+Voices stay in the center speaker. Each side speaker plays only what belongs to its side, so it stays quiet while people just talk. Click a speaker in the picture to change it, or drag it to another place, then press **Start cinema** and play your film.
 
 The effect is made from an ordinary stereo soundtrack. It is not real 5.1 surround sound. This mode is experimental and has not been confirmed with real speakers yet, so [reports are very welcome](https://github.com/b0yblake/Sync-Beat/issues).
 
@@ -109,7 +100,7 @@ SyncBeat sets no limit, but the Bluetooth adapter of your PC does. Two headphone
 It does, for two LE Audio accessories on a PC whose hardware and driver support LE Audio broadcast ([Microsoft's requirements](https://techcommunity.microsoft.com/blog/windowsosplatform/share-the-moment-listen-together-with-shared-audio/4522401)). SyncBeat uses the ordinary sound outputs of Windows, so classic Bluetooth, wired and USB devices work too.
 
 **Do all devices play at exactly the same moment?**<br>
-Copies play a little later than the first device, and Bluetooth devices add a delay of their own that SyncBeat cannot measure. With headphones this hardly matters, because everybody hears only their own. If speakers in one room sound like an echo, open **Âm lượng và đồng bộ** and raise the delay of the one that plays too early.
+Copies play a little later than the first device, and Bluetooth devices add a delay of their own that SyncBeat cannot measure. With headphones this hardly matters, because everybody hears only their own. If speakers in one room sound like an echo, open **Volume and sync** and raise the delay of the one that plays too early.
 
 **Does it work with every app?**<br>
 It shares what Windows plays. Some apps do not let other programs hear their sound, mostly with copy-protected films. SyncBeat tells you when that happens.
@@ -126,15 +117,15 @@ If needed, it moves the main output of Windows to a device you have selected, an
 
 The line above the large button always says what is going on.
 
-| You see | What it means | What to do |
-|---|---|---|
-| “*Device* đã ngắt kết nối. Sẽ tự phát lại khi kết nối lại.” | The device has disconnected. | Switch it on or reconnect it in Windows. SyncBeat continues by itself. |
-| “Chưa mở được *device*. Đang thử lại…” | The device does not open. SyncBeat keeps trying. | Switch it off and on again. Close any app that may have exclusive control of it. |
-| “*Device* đang tắt tiếng.” | The device is muted. | Press **Bật tiếng** (Unmute). |
-| “Ứng dụng đang phát không cho chia sẻ tiếng. Hãy thử ứng dụng khác.” | The app does not let others hear its sound. | Try another app or browser. |
-| Your headphones are not in the list | They are not connected to Windows. | Check the Bluetooth settings of Windows. |
-| The sound turns thin and quiet | An app uses the microphone of the headphones. | Close that app, or choose another microphone in it. |
-| The sound stutters | The Bluetooth radio is at its limit. | Move closer to the PC, or disconnect other Bluetooth devices. |
+| You see | What to do |
+|---|---|
+| “*Device* disconnected. Sound will return after reconnecting.” | Switch the device on, or reconnect it in Windows. SyncBeat continues by itself. |
+| “Can't open *device* yet. Trying again…” | Switch the device off and on again. Close any app that may have exclusive control of it. |
+| “Sound on *device* is muted.” | Press **Unmute**. |
+| “The app that is playing does not allow sharing. Try another app.” | Try another app or browser. |
+| Your headphones are not in the list | Check in the Bluetooth settings of Windows that they are connected. |
+| The sound turns thin and quiet | An app is using the microphone of the headphones. Close that app, or choose another microphone in it. |
+| The sound stutters | Move the devices closer to the PC, or disconnect other Bluetooth devices. |
 
 Still stuck? [Open an issue](https://github.com/b0yblake/Sync-Beat/issues) and attach `log.txt` from the folder `%LOCALAPPDATA%\SyncBeat`. It contains no device names, no song titles and no sound.
 
@@ -183,12 +174,12 @@ Copy-Item target/compact/syncbeat.exe SyncBeat.exe
 | `src/engine.rs`, `src/mix.rs` | The common timeline, sample rates, drift, and fading in and out. |
 | `src/cinema.rs` | Splits a stereo film for cinema mode. |
 | `src/sound.rs`, `src/system.rs` | WASAPI and all other calls to Windows. |
-| `src/ui.rs`, `src/hall.rs`, `src/room.rs`, `src/window.rs`, `src/words.rs` | The window and everything it says. |
+| `src/ui.rs`, `src/hall.rs`, `src/room.rs`, `src/window.rs`, `src/words.rs` | The window and everything it says, in both languages. |
 | `tests/pretend` | The pretend PC. |
 
 </details>
 
-More documents, all in Vietnamese: [user guide](Huong-dan.txt), [technical notes](docs/ky-thuat.md), [test sheet and results](Kiem-thu.txt), [why 0.7.0 was rewritten](Bao-cao-0.7.md).
+The installer also brings a short [user guide](User-guide.txt). More documents, in Vietnamese: [technical notes](docs/ky-thuat.md), [test sheet and results](Kiem-thu.txt), [why 0.7.0 was rewritten](Bao-cao-0.7.md).
 
 ## Feedback
 

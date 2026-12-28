@@ -37,11 +37,13 @@ SyncBeat phát ra cả hai. Chọn thiết bị, bấm một nút, rồi mở nh
 
 Bạn cần máy Windows 11 64-bit (chip Intel hoặc AMD).
 
-1. **Cài đặt.** Tải `SyncBeat-Setup-0.7.0-x64.exe` từ [bản mới nhất](https://github.com/b0yblake/Sync-Beat/releases/latest) rồi mở tệp.
+1. **Cài đặt.** Tải `SyncBeat-Setup-0.8.0-x64.exe` từ [bản mới nhất](https://github.com/b0yblake/Sync-Beat/releases/latest) rồi mở tệp.
 2. **Kết nối.** Kết nối các tai nghe hoặc loa trong cài đặt Bluetooth của Windows.
 3. **Chia sẻ.** Mở SyncBeat, chọn từ hai thiết bị trở lên và bấm **Chia sẻ**. Sau đó mở nhạc như bình thường.
 
 Khi đang phát, bạn có thể thu nhỏ cửa sổ, hoặc bấm vào một thiết bị để thêm hay bớt. Nghe xong, bấm **Dừng chia sẻ** hoặc đóng cửa sổ. Nhạc vẫn phát tiếp ở một thiết bị.
+
+SyncBeat có tiếng Việt và tiếng Anh. Nếu cửa sổ hiện tiếng Anh, bấm **Tiếng Việt** ở góc trên bên phải.
 
 > [!WARNING]
 > **Để âm lượng nhỏ trước khi đeo tai nghe.** SyncBeat không giới hạn âm lượng.
@@ -55,7 +57,7 @@ Khi đang phát, bạn có thể thu nhỏ cửa sổ, hoặc bấm vào một t
 
 | Chia sẻ | Âm lượng và đồng bộ | Rạp |
 |:---:|:---:|:---:|
-| <img src="docs/images/share.png" width="270" alt="Hai tai nghe đã được chọn và đang phát. Nút lớn ở dưới cùng dùng để dừng chia sẻ." /> | <img src="docs/images/mixer.png" width="270" alt="Cùng cửa sổ khi mở phần chỉnh: âm lượng và bù trễ của từng tai nghe." /> | <img src="docs/images/cinema.png" width="270" alt="Căn phòng tối nhìn từ sau ghế, một loa dưới màn hình và mỗi bên một loa." /> |
+| <img src="docs/images/share.vi.png" width="270" alt="Hai tai nghe đã được chọn và đang phát. Nút lớn ở dưới cùng dùng để dừng chia sẻ." /> | <img src="docs/images/mixer.vi.png" width="270" alt="Cùng cửa sổ khi mở phần chỉnh: âm lượng và bù trễ của từng tai nghe." /> | <img src="docs/images/cinema.vi.png" width="270" alt="Căn phòng tối nhìn từ sau ghế, một loa dưới màn hình và mỗi bên một loa." /> |
 | Chọn, bấm, nghe. | Ẩn đi cho tới khi cần. | Xếp loa quanh màn hình. |
 
 <sub>Ảnh chụp với thiết bị giả lập.</sub>
@@ -144,7 +146,7 @@ Cách tạo bộ cài nằm trong [README tiếng Anh](README.md#dev). Các tài
 
 | Tệp | Nội dung |
 |---|---|
-| [Huong-dan.txt](Huong-dan.txt) | Hướng dẫn cho người dùng, đi kèm bộ cài. |
+| [Huong-dan.txt](Huong-dan.txt) | Hướng dẫn cho người dùng, đi kèm bộ cài. Có cả [bản tiếng Anh](User-guide.txt). |
 | [docs/ky-thuat.md](docs/ky-thuat.md) | Cách hoạt động, tổ chức mã và các bài kiểm thử. |
 | [Kiem-thu.txt](Kiem-thu.txt) | Các bước thử với thiết bị thật và kết quả kiểm thử. |
 | [Bao-cao-0.7.md](Bao-cao-0.7.md) | Vì sao viết lại ở bản 0.7.0. |
