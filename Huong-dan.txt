@@ -1,4 +1,4 @@
-SYNCBEAT 0.8.0
+SYNCBEAT 0.8.1
 ==============
 
 Nghe cùng một bản nhạc trên nhiều tai nghe hoặc loa Bluetooth.

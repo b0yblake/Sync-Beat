@@ -38,7 +38,7 @@ SyncBeat phát ra cả hai. Chọn thiết bị, bấm một nút, rồi mở nh
 
 Bạn cần máy Windows 11 64-bit (chip Intel hoặc AMD).
 
-1. **Cài đặt.** Tải `SyncBeat-Setup-0.8.0-x64.exe` từ [bản mới nhất](https://github.com/b0yblake/Sync-Beat/releases/latest) rồi mở tệp.
+1. **Cài đặt.** Tải `SyncBeat-Setup-0.8.1-x64.exe` từ [bản mới nhất](https://github.com/b0yblake/Sync-Beat/releases/latest) rồi mở tệp.
 2. **Kết nối.** Kết nối các tai nghe hoặc loa trong cài đặt Bluetooth của Windows.
 3. **Chia sẻ.** Mở SyncBeat, chọn từ hai thiết bị trở lên và bấm **Chia sẻ**. Sau đó mở nhạc như bình thường.
 

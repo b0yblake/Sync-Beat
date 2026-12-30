@@ -38,7 +38,7 @@ SyncBeat plays to both. Select your devices, press one button, and play somethin
 
 You need a PC with Windows 11 (Intel or AMD, 64-bit).
 
-1. **Install.** Download `SyncBeat-Setup-0.8.0-x64.exe` from the [latest release](https://github.com/b0yblake/Sync-Beat/releases/latest) and open it.
+1. **Install.** Download `SyncBeat-Setup-0.8.1-x64.exe` from the [latest release](https://github.com/b0yblake/Sync-Beat/releases/latest) and open it.
 2. **Connect.** Connect your headphones or speakers in the Bluetooth settings of Windows.
 3. **Share.** Open SyncBeat, select at least two devices and press **Share**. Then play something.
 

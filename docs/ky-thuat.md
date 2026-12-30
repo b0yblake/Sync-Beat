@@ -1,4 +1,4 @@
-# SyncBeat 0.8.0 • Ghi chú kỹ thuật
+# SyncBeat 0.8.1 • Ghi chú kỹ thuật
 
 Ứng dụng Windows viết bằng Rust, phát tiếng của máy ra nhiều tai nghe hoặc loa cùng lúc. Cách dùng nằm trong [Huong-dan.txt](../Huong-dan.txt) và [User-guide.txt](../User-guide.txt) (tiếng Anh), lý do viết lại và phần chưa kiểm chứng nằm trong [Bao-cao-0.7.md](../Bao-cao-0.7.md).
 
