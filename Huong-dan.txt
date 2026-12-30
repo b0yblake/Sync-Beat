@@ -77,3 +77,5 @@ NÊN BIẾT
 • SyncBeat tự dừng sau 30 phút không có tiếng.
 • SyncBeat không ghi âm và không gửi gì qua mạng.
 • Muốn gỡ, mở Settings > Apps của Windows.
+• SyncBeat là phần mềm mã nguồn mở theo giấy phép MIT. Nội dung đầy đủ nằm
+  trong tệp LICENSE.txt, cùng thư mục với tệp hướng dẫn này.

@@ -82,3 +82,5 @@ GOOD TO KNOW
 • SyncBeat stops by itself after 30 minutes without sound.
 • SyncBeat does not record anything and sends nothing over the network.
 • To uninstall, open Settings > Apps in Windows.
+• SyncBeat is open source under the MIT License. The full text is in the
+  file LICENSE.txt, in the same folder as this guide.
