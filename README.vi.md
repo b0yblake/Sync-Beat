@@ -11,6 +11,7 @@
 [![Bản mới nhất](https://img.shields.io/github/v/release/b0yblake/Sync-Beat?label=b%E1%BA%A3n%20m%E1%BB%9Bi%20nh%E1%BA%A5t&color=00786b)](https://github.com/b0yblake/Sync-Beat/releases/latest)
 ![Nền tảng: Windows 11 x64](https://img.shields.io/badge/n%E1%BB%81n%20t%E1%BA%A3ng-Windows%2011%20x64-0078D4)
 ![Viết bằng Rust](https://img.shields.io/badge/vi%E1%BA%BFt%20b%E1%BA%B1ng-Rust-B7410E)
+[![Giấy phép: MIT](https://img.shields.io/badge/gi%E1%BA%A5y%20ph%C3%A9p-MIT-6F42C1)](LICENSE)
 
 ### [⬇ Tải về cho Windows 11](https://github.com/b0yblake/Sync-Beat/releases/latest)
 
@@ -157,4 +158,4 @@ Báo lỗi và ý tưởng xin gửi vào [Issues](https://github.com/b0yblake/S
 
 ## Giấy phép
 
-SyncBeat chưa có tệp giấy phép. Giấy phép của các thành phần bên thứ ba nằm trong [THIRD-PARTY.txt](THIRD-PARTY.txt).
+SyncBeat là phần mềm mã nguồn mở, theo [giấy phép MIT](LICENSE). Bạn được tự do dùng, sửa và chia sẻ lại, miễn là giữ nguyên dòng bản quyền và nội dung giấy phép. Các thành phần bên thứ ba có giấy phép riêng, ghi trong [THIRD-PARTY.txt](THIRD-PARTY.txt).

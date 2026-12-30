@@ -11,6 +11,7 @@ English · [Tiếng Việt](README.vi.md)
 [![Latest release](https://img.shields.io/github/v/release/b0yblake/Sync-Beat?label=release&color=00786b)](https://github.com/b0yblake/Sync-Beat/releases/latest)
 ![Platform: Windows 11 x64](https://img.shields.io/badge/platform-Windows%2011%20x64-0078D4)
 ![Built with Rust](https://img.shields.io/badge/built%20with-Rust-B7410E)
+[![License: MIT](https://img.shields.io/badge/license-MIT-6F42C1)](LICENSE)
 
 ### [⬇ Download for Windows 11](https://github.com/b0yblake/Sync-Beat/releases/latest)
 
@@ -187,4 +188,4 @@ Bug reports and ideas are welcome in [Issues](https://github.com/b0yblake/Sync-B
 
 ## License
 
-SyncBeat does not have a license file yet. The licenses of the components it uses are listed in [THIRD-PARTY.txt](THIRD-PARTY.txt).
+SyncBeat is open source under the [MIT License](LICENSE). You are free to use, change and share it, as long as you keep the copyright notice and the license text. The components it uses have their own licenses, listed in [THIRD-PARTY.txt](THIRD-PARTY.txt).
