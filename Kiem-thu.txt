@@ -1,12 +1,12 @@
-SyncBeat 0.8.0 • Kiểm thử
+SyncBeat 0.8.1 • Kiểm thử
 =========================
 
 Phần 1 phải làm bằng tay với thiết bị Bluetooth thật. Ngày 28/12/2026, chủ dự án
 đã thử bản 0.7.0 với tai nghe và xác nhận chạy được. Kết quả từng bước chưa được
 ghi lại, nên các ô vẫn để trống.
-Bản 0.8.0 thêm tiếng Anh và không sửa gì ở phần âm thanh. Chính bản 0.8.0 chưa
-được thử với thiết bị Bluetooth.
-Phần 2 là kết quả kiểm thử phần mềm của bản 0.8.0.
+Bản 0.8.0 thêm tiếng Anh, bản 0.8.1 thêm giấy phép MIT. Cả hai không sửa gì ở phần
+âm thanh, nhưng chưa được thử với thiết bị Bluetooth.
+Phần 2 là kết quả kiểm thử phần mềm của bản 0.8.1.
 
 
 PHẦN 1. THỬ BẰNG TAY VỚI THIẾT BỊ THẬT
@@ -66,16 +66,17 @@ D. Tình huống khác
 PHẦN 2. KIỂM THỬ PHẦN MỀM
 -------------------------
 
-Đêm 28 sang 29/12/2026. Windows 11 Home 10.0.26300 tiếng Anh, chỉ có một loa trong
-máy (Realtek).
+Tối 30/12/2026. Windows 11 Home 10.0.26300 tiếng Anh, chỉ có một loa trong máy
+(Realtek).
 rustc 1.100.1 (20ddd0171 2026-11-25) / x86_64-pc-windows-msvc / NSIS 3.13
 Biên dịch và đóng gói bằng các lệnh trong README.md.
 
 SHA-256
-25377e1a2d5ff07b3d97deec09aeac940e43e3d3fc3ff8678199adac06062682  SyncBeat-Setup-0.8.0-x64.exe
-a06598c8407a482e921cf14d30578d56905bc2f3be10ecf1c83d95fc3f307d3e  SyncBeat.exe
+d2b83979d4c533a43c1f73f26bba5c2954af8e5c4f6fde4427779ce9038f0605  SyncBeat-Setup-0.8.1-x64.exe
+51d314f9106b72e8dc81155cb16558c1e6101e6287b4e817eb98f2944c6aec09  SyncBeat.exe
 
-Các tệp xử lý âm thanh (engine.rs, mix.rs, sound.rs, cinema.rs) giống hệt 0.7.0.
+Mã nguồn của ứng dụng giống hệt 0.8.0. Các tệp xử lý âm thanh (engine.rs, mix.rs,
+sound.rs, cinema.rs) giống hệt cả 0.7.0.
 
 cargo test --locked
 68 passed, 0 failed (cinema 12, desk 27, engine 8, mix 6, share 11, words 4)
@@ -92,19 +93,19 @@ cargo test --locked --test soak -- --ignored --nocapture
 cargo test --locked --test device -- --ignored --nocapture --test-threads=1
 Windows nhận chính đầu ra đang dùng làm đầu ra chính sau 6 ms, và từ chối một
 đầu ra không có thật với mã 0x80070490.
-Nghe lại đầu ra của máy: 47997 of 48000 frames per second, gaps 0, relocks 0.
+Nghe lại đầu ra của máy: 47996 of 48000 frames per second, gaps 0, relocks 0.
 Cả đường từ nghe lại tới bản sao, 20 giây: gaps 0, relocks 0, cushion 30 ms.
 Cách nghe dự phòng không nghe thấy tiếng của chính SyncBeat.
 3 passed, 0 failed
 
 cargo run --locked, trong thư mục qa
 The window passed: sharing, sliders, keyboard, languages, sizes and film page.
-Ngoài ra đã xem bằng mắt 19 tình huống trong mỗi ngôn ngữ, cả ở cỡ cửa sổ nhỏ nhất.
+Ở bản 0.8.0 đã xem bằng mắt 19 tình huống trong mỗi ngôn ngữ, cả ở cỡ cửa sổ nhỏ
+nhất. Mã của cửa sổ không đổi từ đó.
 
 Tệp phát hành trên máy thật
-Cửa sổ hiện sau khoảng 1,4 giây. Khi mở mà không phát gì: 48 MB RAM riêng, 0,3%
-của một nhân CPU. Số CPU này đo lúc màn hình đang khóa. Ở 0.7.0, khi cửa sổ hiện
-trên màn hình, là 1,6 đến 2,3%.
+Cửa sổ hiện sau khoảng 1,8 giây ở lần mở đầu tiên. Khi mở mà không phát gì: 49 MB
+RAM riêng, 1,9 đến 2,3% của một nhân CPU.
 Mở lần thứ hai thì chỉ còn cửa sổ đang có. Đóng với mã 0. Tệp không chứa tên tài
 khoản Windows của máy biên dịch và không cần thư viện nào ngoài Windows.
 Microsoft Defender không báo gì với tệp này và bộ cài.
@@ -115,21 +116,23 @@ ngay: lần sau mở bằng tiếng Việt. Cài đặt của 0.7.0 còn đó: v
 Chưa thử trên Windows tiếng Việt.
 
 Bộ cài, thao tác trên cửa sổ thật
-Cài đè lên 0.7.0 khi ứng dụng đang mở: ứng dụng tự đóng, cài xong sau 0,7 giây,
-cài đặt cũ còn nguyên. Nút cuối mở SyncBeat. Bốn tệp đã cài giống hệt tệp đóng gói.
+Thử ba lần: máy chưa có SyncBeat, cài đè lên 0.7.0 và lên 0.8.0 khi ứng dụng đang
+mở. Ứng dụng cũ tự đóng, cài xong sau 0,7 giây, cài đặt cũ còn nguyên. Nút cuối mở
+SyncBeat. Năm tệp đã cài, có cả LICENSE.txt, giống hệt tệp đóng gói.
 Gỡ khi ứng dụng đang mở: không còn thư mục, lối tắt, mục đăng ký hay dữ liệu.
-Câu chữ tiếng Việt được xem trên một bộ cài thử ép dùng tiếng Việt, cũng cài và gỡ
-trọn vẹn.
+Câu chữ tiếng Việt được xem ở bản 0.8.0, trên một bộ cài thử ép dùng tiếng Việt.
+Câu chữ không đổi từ đó.
 
 
 CÁC BẢN TRƯỚC
 -------------
 
-Kết quả đầy đủ của 0.7.0 nằm trong tệp này ở thẻ v0.7.0 của git, của 0.5.0, 0.5.1
-và 0.6.0 ở thẻ v0.6.0. Trong số đó chỉ 0.7.0 được xác nhận chạy với tai nghe
-Bluetooth.
+Kết quả đầy đủ của 0.8.0 và 0.7.0 nằm trong tệp này ở các thẻ v0.8.0 và v0.7.0 của
+git, của 0.5.0, 0.5.1 và 0.6.0 ở thẻ v0.6.0. Trong số đó chỉ 0.7.0 được xác nhận
+chạy với tai nghe Bluetooth.
 
 SHA-256
+25377e1a2d5ff07b3d97deec09aeac940e43e3d3fc3ff8678199adac06062682  SyncBeat-Setup-0.8.0-x64.exe
 2bd1ef7c04d9dad3a9c63ee76631da4164b32553d204bebde78706cb46fcd7ee  SyncBeat-Setup-0.7.0-x64.exe
 66e5cba29b4de19a9e2d9ad998adee3a91fe01877f90157bface978aec7af7d2  SyncBeat-Setup-0.6.0-x64.exe
 7f71588750621db440abfd38a600c0cc2f22024514afbd3423cbb9d53066c39c  SyncBeat-Setup-0.5.1-x64.exe
